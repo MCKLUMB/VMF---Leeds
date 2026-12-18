@@ -291,6 +291,39 @@
     </div>
   </div>
 
+  <!-- MODAL DETALHES DO JOGO (GOLS DO LEEDS) -->
+  <div id="match-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+    <div class="modal-card match-modal-card">
+      <div class="modal-header">
+        <div>
+          <span id="mm-comp" class="muted" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.06em;"></span>
+          <h2 id="mm-title">Resultado da Partida</h2>
+        </div>
+        <button id="btn-close-match" class="btn-icon" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="mm-score-box">
+        <div class="mm-team">
+          <span class="mm-team-name">Leeds United</span>
+          <span id="mm-gf" class="mm-score-num">0</span>
+        </div>
+        <span class="mm-x">×</span>
+        <div class="mm-team">
+          <span id="mm-gc" class="mm-score-num">0</span>
+          <span id="mm-opp" class="mm-team-name">Adversário</span>
+        </div>
+      </div>
+      <div class="mm-meta-row">
+        <span id="mm-date"></span>
+        <span id="mm-venue"></span>
+        <span id="mm-badge"></span>
+      </div>
+      <div id="mm-scorers-section" class="mm-scorers-section hidden">
+        <div class="mm-scorers-title">Gols do Leeds United</div>
+        <ul id="mm-scorers-list" class="mm-scorers-list"></ul>
+      </div>
+    </div>
+  </div>
+  
   <script src="app.js"></script>
 </body>
 </html>
