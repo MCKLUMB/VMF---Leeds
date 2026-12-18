@@ -3,8 +3,7 @@ const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 /**
  * Escudo por clube.
- * Basta salvar a imagem "leeds.png" na mesma pasta do index.html
- * (ou trocar por uma URL direta da imagem).
+ * Salve "leeds.png" na mesma pasta do index.html (ou cole uma URL direta).
  */
 const CLUB_LOGOS = {
   'Leeds United': 'leeds.png',
@@ -87,6 +86,11 @@ function bindEvents() {
   el('btn-close-login').addEventListener('click', () => el('login-modal').classList.add('hidden'));
   el('btn-logout').addEventListener('click', logout);
   el('login-form').addEventListener('submit', handleLoginSubmit);
+
+  el('btn-close-player').addEventListener('click', () => el('player-modal').classList.add('hidden'));
+  el('player-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'player-modal') el('player-modal').classList.add('hidden');
+  });
 
   el('search-pub-elenco').addEventListener('input', (e) => renderPublicElenco(e.target.value));
   el('search-pub-jogos').addEventListener('input', (e) => renderPublicJogos(e.target.value));
@@ -369,6 +373,14 @@ function renderCoachTab(tabKey, query = '') {
     return;
   }
 
+  if (tabKey === 'elenco') {
+    summary.classList.add('hidden');
+    tableCard.classList.remove('hidden');
+    const count = renderCoachElencoLean(state.coachData?.elenco || [], query);
+    el('coach-tab-count').textContent = `${count} atleta(s) · clique em um jogador para abrir a ficha completa`;
+    return;
+  }
+
   summary.classList.add('hidden');
   tableCard.classList.remove('hidden');
 
@@ -378,7 +390,7 @@ function renderCoachTab(tabKey, query = '') {
 }
 
 /* =========================================================
- * RESUMO EXECUTIVO DO TREINADOR (SEM BAGUNÇA)
+ * RESUMO EXECUTIVO DO TREINADOR
  * ========================================================= */
 function renderCoachExecutiveSummary() {
   const d = state.coachData || {};
@@ -389,7 +401,7 @@ function renderCoachExecutiveSummary() {
   const der = encerrados.filter(j => j['V / E / D'] === 'D').length;
   const pts = encerrados.reduce((s, j) => s + (Number(j['Pontos']) || 0), 0);
   const bilheteria = encerrados.reduce((s, j) => s + toNum(j['Bilheteria']), 0);
-  const elenco = parseTable(d.elenco, 1).filter(r => r['01    Cadastro/ID atleta'] || r['ID atleta'] || r['Nome']);
+  const elenco = (d.elenco || []).slice(1).filter(r => r && r[1] !== '' && r[1] !== null && r[1] !== undefined);
   const caixa = (d.caixa || []).slice(2).filter(r => r.some(c => c !== '' && c !== null));
   const urgentes = caixa.filter(r => String(r[0]).toLowerCase().includes('urgente'));
 
@@ -465,6 +477,157 @@ function buildMiniMatchesHtml(rows) {
 }
 
 /* =========================================================
+ * ELENCO COMPLETO ENXUTO + MODAL EA FC DO JOGADOR
+ * ========================================================= */
+function renderCoachElencoLean(rawRows, query = '') {
+  const target = el('coach-table-container');
+  if (!rawRows || rawRows.length < 2) {
+    target.innerHTML = '<p class="muted" style="padding:1rem;">Sem dados de elenco.</p>';
+    return 0;
+  }
+
+  const players = rawRows.slice(1)
+    .filter(r => r && r[1] !== '' && r[1] !== null && r[1] !== undefined)
+    .map(r => ({
+      id: r[0] ?? '',
+      nome: String(r[1] ?? ''),
+      pos: String(r[2] ?? ''),
+      situacao: String(r[3] ?? ''),
+      ovr: r[4] ?? '',
+      pot: r[5] ?? '',
+      moralBase: r[6] ?? '',
+      jogos: r[7] ?? 0,
+      gols: r[8] ?? 0,
+      assist: r[9] ?? 0,
+      nota: r[10] ?? 0,
+      minutos: r[11] ?? 0,
+      titular: r[12] ?? 0,
+      ca: r[13] ?? 0,
+      cv: r[14] ?? 0,
+      ajuste: r[15] ?? 0,
+      moralAtual: r[16] ?? '',
+      valorInit: r[17] ?? 0,
+      valorCurr: r[18] ?? 0,
+      scoutMin: r[19] ?? 0,
+      scoutMax: r[20] ?? 0,
+      contrato: String(r[21] ?? '—'),
+      rp: String(r[22] ?? '')
+    }));
+
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? players.filter(p =>
+        p.nome.toLowerCase().includes(q) ||
+        p.pos.toLowerCase().includes(q) ||
+        p.situacao.toLowerCase().includes(q)
+      )
+    : players;
+
+  if (!filtered.length) {
+    target.innerHTML = '<p class="muted" style="padding:1rem;">Nenhum atleta encontrado.</p>';
+    return 0;
+  }
+
+  const body = filtered.map((p, i) => `
+    <tr class="clickable-row" data-pidx="${i}">
+      <td class="player-name-cell">${escapeHtml(p.nome)}</td>
+      <td><strong>${escapeHtml(p.pos)}</strong></td>
+      <td>${formatBadge(p.situacao)}</td>
+      <td><strong>${escapeHtml(p.ovr)}</strong></td>
+      <td>${escapeHtml(p.pot)}</td>
+      <td>${formatDec(p.moralBase)}</td>
+      <td><strong>${formatDec(p.moralAtual)}</strong></td>
+    </tr>
+  `).join('');
+
+  target.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Posição</th>
+          <th>Situação</th>
+          <th>OVR</th>
+          <th>POT</th>
+          <th>Moral Base</th>
+          <th>Moral Atual</th>
+        </tr>
+      </thead>
+      <tbody>${body}</tbody>
+    </table>
+  `;
+
+  target.querySelectorAll('tr.clickable-row').forEach(tr => {
+    tr.addEventListener('click', () => openPlayerModal(filtered[Number(tr.dataset.pidx)]));
+  });
+
+  return filtered.length;
+}
+
+function openPlayerModal(p) {
+  const parts = p.rp.split('·').map(s => s.trim()).filter(Boolean);
+  const age = parts[0] || '—';
+  const foot = parts[1] || '—';
+  const height = parts[2] || '';
+  const country = parts[3] || '';
+
+  const initials = p.nome.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  el('pm-avatar').textContent = initials || 'JG';
+  el('pm-id').textContent = `ID ${p.id}`;
+  el('pm-name').textContent = p.nome;
+  el('pm-age').textContent = `Idade: ${age}`;
+  el('pm-pos-short').textContent = p.pos || '—';
+  el('pm-foot').textContent = `Pé: ${foot}`;
+  el('pm-rp-meta').textContent = [height, country].filter(Boolean).join(' · ') || 'Sem notas de RP';
+
+  el('pm-ovr').textContent = p.ovr;
+  el('pm-pot-sub').textContent = `POT ${p.pot}`;
+  el('pm-role-title').textContent = `${p.pos} — ${p.nome}`;
+  el('pm-status-badge').innerHTML = formatBadge(p.situacao);
+  el('pm-cards').textContent = `CA: ${p.ca || 0} · CV: ${p.cv || 0}`;
+  el('pm-contract').innerHTML = formatBadge(p.contrato);
+
+  el('pm-val-init').textContent = formatBRL(p.valorInit);
+  el('pm-val-curr').textContent = formatBRL(p.valorCurr);
+  el('pm-scout').textContent = `${formatBRL(p.scoutMin)} – ${formatBRL(p.scoutMax)}`;
+
+  const ovr = toNum(p.ovr);
+  const pot = toNum(p.pot);
+  const gap = Math.max(0, pot - ovr);
+  const growthPct = pot > 0 ? Math.min(100, Math.round((ovr / pot) * 100)) : 0;
+  el('pm-growth-from').textContent = `OVR ${ovr}`;
+  el('pm-growth-to').textContent = `POT ${pot}`;
+  el('pm-growth-gap').textContent = gap > 0 ? `Potencial restante: +${gap}` : 'No auge';
+  el('pm-growth-bar').style.width = `${growthPct}%`;
+
+  const mBase = toNum(p.moralBase);
+  const mCurr = toNum(p.moralAtual);
+  const mAdj = toNum(p.ajuste);
+  const nota = toNum(p.nota);
+
+  el('pm-mbase-val').textContent = formatDec(mBase);
+  el('pm-mbase-bar').style.width = `${Math.max(0, Math.min(100, mBase))}%`;
+
+  el('pm-mcurr-val').textContent = formatDec(mCurr);
+  el('pm-mcurr-bar').style.width = `${Math.max(0, Math.min(100, mCurr))}%`;
+
+  el('pm-madj-val').textContent = (mAdj > 0 ? '+' : '') + formatDec(mAdj);
+  el('pm-madj-bar').style.width = `${Math.max(5, Math.min(100, Math.abs(mAdj) * 10))}%`;
+
+  el('pm-rating-val').textContent = nota.toFixed(2);
+  el('pm-rating-bar').style.width = `${Math.max(0, Math.min(100, nota * 10))}%`;
+
+  el('pm-st-j').textContent = p.jogos || 0;
+  el('pm-st-g').textContent = p.gols || 0;
+  el('pm-st-a').textContent = p.assist || 0;
+  el('pm-st-t').textContent = p.titular || 0;
+  el('pm-st-m').textContent = p.minutos || 0;
+  el('pm-st-n').textContent = nota.toFixed(1);
+
+  el('player-modal').classList.remove('hidden');
+}
+
+/* =========================================================
  * RENDERIZAÇÃO INTELIGENTE DE TABELAS
  * ========================================================= */
 function renderObjectTable(containerId, rows, columns) {
@@ -499,7 +662,6 @@ function renderCleanRawTable(containerId, rawRows, query = '') {
     return 0;
   }
 
-  // Remove colunas 100% vazias para limpar o visual sem perder nenhum dado real
   const maxCols = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
   const activeCols = [];
   for (let c = 0; c < maxCols; c++) {
@@ -569,6 +731,11 @@ function formatDateBR(iso) {
 
 function formatBRL(num) {
   return Number(num || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+
+function formatDec(v) {
+  const n = toNum(v);
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
 function toNum(v) {
