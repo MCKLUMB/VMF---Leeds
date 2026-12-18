@@ -1058,3 +1058,160 @@ tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
   font-size: 0.86rem;
   color: var(--text);
 }
+
+/* =========================================================
+ * DIVISÃO POR COMPETIÇÃO (PL, CARABAO CUP, FA CUP)
+ * ========================================================= */
+.comp-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.comp-btn {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.comp-btn:hover { color: var(--text); border-color: var(--accent); }
+.comp-btn.active {
+  background: var(--accent);
+  color: #0b0f17;
+  border-color: var(--accent);
+}
+
+/* Cabeçalho "Números em..." + bolinhas de forma (V / E / D) */
+.comp-summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.comp-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.comp-summary-title {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.comp-summary-name {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--text);
+}
+.form-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.form-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.form-dot.v { background: #16a34a; }
+.form-dot.e { background: #64748b; }
+.form-dot.d { background: #dc2626; }
+
+/* Card de jogo no estilo mata-mata (com fase + pênaltis + "Saiba como foi") */
+.ko-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+.ko-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.35rem 1.1rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+.ko-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.ko-phase-pill {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+}
+.ko-meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-bottom: 0.65rem;
+}
+.ko-meta strong { color: var(--text); }
+.ko-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+.ko-team {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 110px;
+}
+.ko-team.home { text-align: right; }
+.ko-team.away { text-align: left; }
+.ko-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--text);
+}
+.ko-pen {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+}
+.ko-cta {
+  display: inline-block;
+  margin-top: 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #22c55e;
+}
+
