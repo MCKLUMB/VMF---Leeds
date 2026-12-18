@@ -6,6 +6,110 @@
   <title>Verify My Club 3.1 — Portal</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+  <!-- MODAL INDIVIDUAL DO JOGADOR (ESTILO EA FC / FIFA) -->
+  <div id="player-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pm-name">
+    <div class="player-card-modal">
+      <button id="btn-close-player" class="btn-icon player-close" aria-label="Fechar">&times;</button>
+
+      <!-- Coluna Esquerda -->
+      <aside class="pm-sidebar">
+        <div class="pm-top-meta">
+          <div class="pm-avatar" id="pm-avatar">JG</div>
+          <div class="pm-quick">
+            <span class="pm-age" id="pm-age">—</span>
+            <span class="pm-pos-badge" id="pm-pos-short">—</span>
+            <span class="pm-foot" id="pm-foot">Pé: —</span>
+          </div>
+          <div class="pm-ovr-box">
+            <span class="pm-ovr-label">OVR</span>
+            <span class="pm-ovr-val" id="pm-ovr">—</span>
+            <span class="pm-pot-sub" id="pm-pot-sub">POT —</span>
+          </div>
+        </div>
+
+        <div class="pm-name-block">
+          <span class="pm-id" id="pm-id">ID —</span>
+          <h2 id="pm-name">Jogador</h2>
+          <p class="pm-rp-meta" id="pm-rp-meta">—</p>
+        </div>
+
+        <div class="pm-contract-box">
+          <span class="pm-mini-label">Contrato</span>
+          <div id="pm-contract">—</div>
+        </div>
+
+        <div class="pm-market-mini">
+          <div class="pm-market-row">
+            <span>Valor inicial</span>
+            <strong id="pm-val-init">—</strong>
+          </div>
+          <div class="pm-market-row">
+            <span>Valor atual</span>
+            <strong id="pm-val-curr" class="pm-accent">—</strong>
+          </div>
+          <div class="pm-market-row">
+            <span>Scout (mín–máx)</span>
+            <strong id="pm-scout">—</strong>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Coluna Direita -->
+      <div class="pm-main">
+        <div class="pm-header">
+          <div>
+            <h3 id="pm-role-title">—</h3>
+            <div class="pm-sub-status">
+              <span id="pm-status-badge">—</span>
+              <span class="pm-cards-line" id="pm-cards">CA: 0 · CV: 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de evolução OVR -> POT -->
+        <div class="pm-growth">
+          <div class="pm-growth-labels">
+            <span id="pm-growth-from">OVR —</span>
+            <span id="pm-growth-to">POT —</span>
+            <span id="pm-growth-gap" class="pm-muted">Margem: —</span>
+          </div>
+          <div class="pm-bar-track lg">
+            <div class="pm-bar-fill cyan" id="pm-growth-bar"></div>
+          </div>
+        </div>
+
+        <!-- Grade 2x2 de barras (Moral Base / Moral Atual / Ajuste / Nota) -->
+        <div class="pm-bars-grid">
+          <div class="pm-bar-item">
+            <div class="pm-bar-head"><span>Moral Base</span><strong id="pm-mbase-val">—</strong></div>
+            <div class="pm-bar-track"><div class="pm-bar-fill" id="pm-mbase-bar"></div></div>
+          </div>
+          <div class="pm-bar-item">
+            <div class="pm-bar-head"><span>Moral Atual</span><strong id="pm-mcurr-val">—</strong></div>
+            <div class="pm-bar-track"><div class="pm-bar-fill cyan" id="pm-mcurr-bar"></div></div>
+          </div>
+          <div class="pm-bar-item">
+            <div class="pm-bar-head"><span>Ajuste Individual</span><strong id="pm-madj-val">—</strong></div>
+            <div class="pm-bar-track"><div class="pm-bar-fill gold" id="pm-madj-bar"></div></div>
+          </div>
+          <div class="pm-bar-item">
+            <div class="pm-bar-head"><span>Nota Média</span><strong id="pm-rating-val">—</strong></div>
+            <div class="pm-bar-track"><div class="pm-bar-fill green" id="pm-rating-bar"></div></div>
+          </div>
+        </div>
+
+        <!-- 6 números grandes no rodapé (igual ao layout de referência) -->
+        <div class="pm-big-stats">
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-j">0</span><span class="pm-stat-lbl">JOGOS</span></div>
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-g">0</span><span class="pm-stat-lbl">GOLS</span></div>
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-a">0</span><span class="pm-stat-lbl">ASSIST.</span></div>
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-t">0</span><span class="pm-stat-lbl">TITULAR</span></div>
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-m">0</span><span class="pm-stat-lbl">MINUTOS</span></div>
+          <div class="pm-stat"><span class="pm-stat-num" id="pm-st-n">0.0</span><span class="pm-stat-lbl">NOTA</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
 <body>
   <header class="topbar">
     <div class="brand">
