@@ -219,7 +219,10 @@ th {
 tbody tr:nth-child(even) td { background: rgba(255, 255, 255, 0.015); }
 tbody tr:hover td { background: rgba(234, 179, 8, 0.06); }
 
-/* Badges de status */
+tr.clickable-row { cursor: pointer; transition: background 0.15s ease; }
+tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
+.player-name-cell { font-weight: 700; color: #f8fafc; }
+
 .pill {
   display: inline-block;
   padding: 0.18rem 0.55rem;
@@ -333,20 +336,7 @@ tbody tr:hover td { background: rgba(234, 179, 8, 0.06); }
 .field .input { width: 100%; min-width: 0; }
 .error-text { color: #fca5a5; font-size: 0.85rem; margin-bottom: 0.5rem; }
 
-@media (max-width: 860px) {
-  .coach-layout { grid-template-columns: 1fr; }
-  .hero-next { text-align: left; }
-  .sidebar { position: static; flex-direction: row; overflow-x: auto; max-height: none; }
-  .sidebar-group { display: none; }
-  .sidebar button { white-space: nowrap; }
-}
-
-/* Linha clicável no Elenco Completo */
-tr.clickable-row { cursor: pointer; transition: background 0.15s ease; }
-tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
-.player-name-cell { font-weight: 700; color: #f8fafc; }
-
-/* Modal do Jogador (estilo EA FC / FIFA) */
+/* MODAL INDIVIDUAL DO JOGADOR (ESTILO EA FC / FIFA) */
 .player-card-modal {
   position: relative;
   display: grid;
@@ -482,9 +472,16 @@ tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
 .pm-stat-num { display: block; font-size: 1.65rem; font-weight: 900; color: #4ade80; line-height: 1.1; }
 .pm-stat-lbl { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; color: #94a3b8; margin-top: 0.25rem; display: block; }
 
+@media (max-width: 860px) {
+  .coach-layout { grid-template-columns: 1fr; }
+  .hero-next { text-align: left; }
+  .sidebar { position: static; flex-direction: row; overflow-x: auto; max-height: none; }
+  .sidebar-group { display: none; }
+  .sidebar button { white-space: nowrap; }
+}
+
 @media (max-width: 720px) {
   .player-card-modal { grid-template-columns: 1fr; }
   .pm-bars-grid { grid-template-columns: 1fr; }
   .pm-big-stats { grid-template-columns: repeat(3, 1fr); }
 }
-
