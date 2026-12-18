@@ -7,6 +7,12 @@ const CLUB_LOGOS = {
   'leeds': 'leeds.png'
 };
 
+const PUBLIC_COMPS = [
+  { key: 'Premier League', label: 'Premier League', logo: 'premier-league.png', isLeague: true },
+  { key: 'Carabao Cup', label: 'Carabao Cup', logo: 'carabao-cup.png', isLeague: false },
+  { key: 'FA Cup', label: 'FA Cup', logo: 'fa-cup.png', isLeague: false }
+];
+
 const COACH_GROUPS = [
   {
     label: 'Painéis',
@@ -104,7 +110,7 @@ function bindEvents() {
   el('btn-logout')?.addEventListener('click', logout);
   el('login-form')?.addEventListener('submit', handleLoginSubmit);
 
-  // Modal do jogador (Elenco Completo)
+  // Modal do jogador (Elenco Completo - Treinador)
   el('btn-close-player')?.addEventListener('click', () => el('player-modal')?.classList.add('hidden'));
   el('player-modal')?.addEventListener('click', (e) => {
     if (e.target.id === 'player-modal') el('player-modal')?.classList.add('hidden');
@@ -325,7 +331,8 @@ function calcLevelFromPublic(dPub) {
 }
 
 function getStarInfoFromPublicOrCoach(dCoach, dPub) {
-  const row = (dCoach?.estrelas || []).find(r => String(r?.[0] ?? '').toUpperCase().startsWith('GERAL'));
+  const sourceEstrelas = (dCoach?.estrelas?.length ? dCoach.estrelas : dPub?.estrelas) || [];
+  const row = sourceEstrelas.find(r => String(r?.[0] ?? '').toUpperCase().startsWith('GERAL'));
   if (row) {
     const ovr = Math.round(parseFloat(String(row[1] ?? '0').replace(',', '.')) || 0);
     return { ovr, stars: ovrToStars(ovr) };
@@ -365,6 +372,119 @@ function normalizeCompName(raw) {
   return 'Premier League';
 }
 
+function getCompStatusInfo(compObj, compGames) {
+  const finished = compGames.filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  if (compObj.isLeague) {
+    return { text: `Na disputa · ${finished.length} jogo(s) encerrado(s)`, active: true };
+  }
+  if (!finished.length) {
+    return { text: 'Aguardando estreia na competição', active: true };
+  }
+  const last = finished[finished.length - 1];
+  const res = String(last.resultado || '').toUpperCase();
+  const penLost = last.pen_pro != null && last.pen_contra != null && Number(last.pen_pro) < Number(last.pen_contra);
+  const penWon = last.pen_pro != null && last.pen_contra != null && Number(last.pen_pro) > Number(last.pen_contra);
+
+  if (res === 'D' || penLost) {
+    return { text: `Eliminado por ${last.adversario} (${last.fase || 'Mata-Mata'})`, active: false };
+  }
+  if (penWon) {
+    return { text: `Classificado nos pênaltis (${last.fase || 'Mata-Mata'})`, active: true };
+  }
+  return { text: `Na disputa · Última fase: ${last.fase || 'Mata-Mata'}`, active: true };
+}
+
+function getStartersForComp(compGames) {
+  const elenco = state.publicData?.elenco || [];
+  const atuacoes = state.publicData?.atuacoes || [];
+  const finished = compGames.filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const lastMatch = finished[finished.length - 1] || null;
+
+  let starters = [];
+  if (lastMatch && atuacoes.length) {
+    const matchRows = atuacoes.filter(a => String(a.id_jogo) === String(lastMatch.id));
+    const tRows = matchRows.filter(a => {
+      const t = String(a.titular || '').toLowerCase();
+      return t === 'sim' || t === 's' || t === '1' || t.includes('titular');
+    });
+    const pick = tRows.length >= 11 ? tRows.slice(0, 11) : matchRows.slice(0, 11);
+    starters = pick.map(a => {
+      const p = elenco.find(e => e.nome.toLowerCase() === a.nome.toLowerCase()) || {};
+      return {
+        nome: p.nome || a.nome,
+        posicao: p.posicao || a.posicao || 'MC',
+        overall: p.overall || 75,
+        jogos: p.jogos || 0,
+        minutos: p.minutos || 0,
+        nota_media: p.nota_media || 0,
+        gols: p.gols || 0,
+        assistencias: p.assistencias || 0
+      };
+    });
+  }
+
+  if (starters.length < 11 && elenco.length) {
+    const sorted = [...elenco].sort((a, b) => (b.titular - a.titular) || (b.overall - a.overall));
+    starters = sorted.slice(0, 11);
+  }
+  return { starters, lastMatch };
+}
+
+function splitFormationLines(starters) {
+  const gk = [], def = [], mid = [], att = [];
+  const up = (p) => String(p.posicao || '').toUpperCase();
+  starters.forEach(p => {
+    const pos = up(p);
+    if (pos.includes('GOL') || pos === 'GK') gk.push(p);
+    else if (['ZAG', 'CB', 'LD', 'LE', 'RB', 'LB', 'ADD', 'ADE', 'DEF'].some(k => pos.includes(k))) def.push(p);
+    else if (['ATA', 'ST', 'CA', 'PD', 'PE', 'RW', 'LW', 'CF', 'SS'].some(k => pos.includes(k))) att.push(p);
+    else mid.push(p);
+  });
+
+  if (!gk.length && starters.length) gk.push(starters[0]);
+  return { gk: gk.slice(0, 1), def, mid, att };
+}
+
+function openPublicPlayerCard(p) {
+  let modal = el('pub-player-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'pub-player-modal';
+    modal.className = 'modal-overlay';
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width:380px;">
+        <button class="modal-close" id="btn-close-pub-player" type="button">✕</button>
+        <div id="pub-player-modal-body"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => {
+      if (e.target.id === 'pub-player-modal') modal.classList.add('hidden');
+    });
+    el('btn-close-pub-player').addEventListener('click', () => modal.classList.add('hidden'));
+  }
+
+  el('pub-player-modal-body').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
+      <div>
+        <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">${escapeHtml(p.posicao || '—')}</div>
+        <h3 style="margin:0;font-size:1.25rem;">${escapeHtml(p.nome)}</h3>
+      </div>
+      <div style="text-align:center;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:0.35rem 0.7rem;">
+        <div style="font-size:0.62rem;color:var(--muted);font-weight:700;">OVR</div>
+        <div style="font-size:1.35rem;font-weight:900;color:var(--accent);">${escapeHtml(p.overall || 0)}</div>
+      </div>
+    </div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);gap:0.55rem;">
+      <div class="kpi-card"><div class="kpi-label">Partidas</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.jogos || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Minutos</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.minutos || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Nota Média</div><div class="kpi-value" style="font-size:1.25rem;">${Number(p.nota_media || 0).toFixed(2)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Gols / Assist.</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.gols || 0)} / ${escapeHtml(p.assistencias || 0)}</div></div>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+}
+
 function renderPublicJogos(query = '') {
   const target = el('pub-jogos-table');
   if (!target) return;
@@ -374,83 +494,86 @@ function renderPublicJogos(query = '') {
     !q || String(j.adversario).toLowerCase().includes(q)
   );
 
-  const comps = ['Premier League', 'Carabao Cup', 'FA Cup'];
-  const switcherHtml = `
-    <div class="comp-switcher">
-      ${comps.map(c => {
-        const count = allJogos.filter(j => normalizeCompName(j.competicao) === c).length;
-        return `<button class="comp-btn ${activePublicComp === c ? 'active' : ''}" data-comp="${escapeHtml(c)}">
-          ${escapeHtml(c)} (${count})
-        </button>`;
-      }).join('')}
-    </div>
+  const compIdx = Math.max(0, PUBLIC_COMPS.findIndex(c => c.key === activePublicComp));
+  const compObj = PUBLIC_COMPS[compIdx];
+  const compGames = allJogos.filter(j => normalizeCompName(j.competicao) === compObj.key);
+
+  const clubName = state.publicData?.meta?.clube || 'Leeds United';
+  const clubLogo = getLogoForClub(clubName) || 'leeds.png';
+
+  const findSectorOvr = (prefix, fallback) => {
+    const row = (state.publicData?.estrelas || []).find(r => String(r?.[0] || '').toUpperCase().startsWith(prefix));
+    return row ? Math.round(parseFloat(String(row[1]).replace(',', '.')) || fallback) : fallback;
+  };
+  const starInfo = getStarInfoFromPublicOrCoach(state.coachData || state.publicData || {}, state.publicData || {});
+  const attOvr = findSectorOvr('ATAQUE', starInfo.ovr);
+  const midOvr = findSectorOvr('MEIO', starInfo.ovr);
+  const defOvr = findSectorOvr('DEFESA', starInfo.ovr);
+  const full = Math.floor(starInfo.stars);
+  const half = starInfo.stars - full >= 0.25 && starInfo.stars - full < 0.75;
+  const empty = Math.max(0, 5 - full - (half ? 1 : 0));
+  const starsHtml = '★'.repeat(full) + (half ? '<span style="opacity:.6">★</span>' : '') + '<span style="opacity:.25">★</span>'.repeat(empty);
+
+  const compStatus = getCompStatusInfo(compObj, compGames);
+  const { starters, lastMatch } = getStartersForComp(compGames);
+  const lines = splitFormationLines(starters);
+
+  const renderNode = (p, isGk = false) => `
+    <button type="button" class="ea-node" data-pname="${escapeHtml(p.nome)}" title="Ver ficha de ${escapeHtml(p.nome)}">
+      <span class="ea-node-chip ${isGk ? 'gk' : ''}">${escapeHtml(p.overall || 0)} · ${escapeHtml(p.posicao || '')}</span>
+      <span class="ea-node-name">${escapeHtml(p.nome.split(' ').slice(-1)[0])}</span>
+    </button>
   `;
 
-  const compGames = allJogos.filter(j => normalizeCompName(j.competicao) === activePublicComp);
-  const finished = compGames.filter(j => String(j.situacao).toLowerCase() === 'encerrado');
-  const isLeague = activePublicComp === 'Premier League';
-
-  const gf = finished.reduce((s, j) => s + (Number(j.gf) || 0), 0);
-  const gc = finished.reduce((s, j) => s + (Number(j.gc) || 0), 0);
-  const v = finished.filter(j => j.resultado === 'V').length;
-  const e = finished.filter(j => j.resultado === 'E').length;
-  const d = finished.filter(j => j.resultado === 'D').length;
-  const pts = v * 3 + e;
-  const aprov = finished.length ? ((pts / (finished.length * 3)) * 100).toFixed(1) + '%' : '0%';
-  const penCount = finished.filter(j => j.pen_pro !== '' && j.pen_pro != null && j.pen_contra !== '' && j.pen_contra != null).length;
-
-  const formHtml = finished.slice(-5).map(j => {
-    const res = String(j.resultado || 'E').toUpperCase();
-    const cls = res === 'V' ? 'v' : res === 'D' ? 'd' : 'e';
-    return `<span class="form-dot ${cls}">${res}</span>`;
-  }).join('') || '<span class="muted">Sem jogos</span>';
-
-  const summaryHtml = isLeague
-    ? `
-      <div class="comp-summary-card">
-        <div class="comp-summary-head">
-          <div>
-            <div class="comp-summary-title">Números em</div>
-            <div class="comp-summary-name">Premier League ${escapeHtml(state.publicData?.meta?.temporada || '2026/27')}</div>
+  const showcaseHtml = `
+    <div class="ea-showcase">
+      <div class="ea-team-card">
+        <div class="ea-team-body">
+          <div class="ea-team-name">${escapeHtml(clubName)}</div>
+          <div class="ea-crest-wrap">
+            <img src="${escapeHtml(clubLogo)}" alt="${escapeHtml(clubName)}" class="ea-crest-img" onerror="this.style.display='none'" />
           </div>
-          <div class="form-dots">${formHtml}</div>
+          <div class="ea-stars">${starsHtml}</div>
+          <div class="ea-sectors">
+            <div><div class="ea-sector-lbl">ATA</div><div class="ea-sector-val">${attOvr}</div></div>
+            <div><div class="ea-sector-lbl">MED</div><div class="ea-sector-val">${midOvr}</div></div>
+            <div><div class="ea-sector-lbl">DEF</div><div class="ea-sector-val">${defOvr}</div></div>
+          </div>
         </div>
-        <div class="kpi-grid">
-          <div class="kpi-card accent"><div class="kpi-label">Pontos</div><div class="kpi-value">${pts}</div><div class="kpi-sub">${v}V · ${e}E · ${d}D</div></div>
-          <div class="kpi-card"><div class="kpi-label">Jogos</div><div class="kpi-value">${finished.length}</div><div class="kpi-sub">Pontos corridos</div></div>
-          <div class="kpi-card"><div class="kpi-label">Aproveitamento</div><div class="kpi-value">${aprov}</div><div class="kpi-sub">Na liga</div></div>
-          <div class="kpi-card"><div class="kpi-label">Gols Pró / Contra</div><div class="kpi-value">${gf} / ${gc}</div><div class="kpi-sub">Saldo: ${gf - gc >= 0 ? '+' : ''}${gf - gc}</div></div>
+        <div class="ea-comp-bar">
+          <button type="button" class="ea-arrow-btn" id="ea-prev-comp" aria-label="Competição anterior">◀</button>
+          <div class="ea-comp-center">
+            <img src="${escapeHtml(compObj.logo)}" alt="${escapeHtml(compObj.label)}" class="ea-comp-logo" onerror="this.style.display='none'" />
+            <span class="ea-comp-name">${escapeHtml(compObj.label)}</span>
+          </div>
+          <button type="button" class="ea-arrow-btn" id="ea-next-comp" aria-label="Próxima competição">▶</button>
+        </div>
+        <div class="ea-comp-status ${compStatus.active ? 'active' : 'out'}">${escapeHtml(compStatus.text)}</div>
+      </div>
+
+      <div class="ea-pitch-card">
+        <div class="ea-pitch-head">
+          <span class="ea-pitch-title">11 Titulares · ${escapeHtml(compObj.label)}</span>
+          <span class="ea-pitch-sub">${lastMatch ? `Último jogo: vs ${escapeHtml(lastMatch.adversario)} (${escapeHtml(formatDateBR(lastMatch.data))})` : 'Clique em um jogador para ver a ficha'}</span>
+        </div>
+        <div class="ea-pitch">
+          <div class="ea-pitch-row">${lines.att.map(p => renderNode(p)).join('')}</div>
+          <div class="ea-pitch-row">${lines.mid.map(p => renderNode(p)).join('')}</div>
+          <div class="ea-pitch-row">${lines.def.map(p => renderNode(p)).join('')}</div>
+          <div class="ea-pitch-row">${lines.gk.map(p => renderNode(p, true)).join('')}</div>
         </div>
       </div>
-    `
-    : `
-      <div class="comp-summary-card">
-        <div class="comp-summary-head">
-          <div>
-            <div class="comp-summary-title">Mata-Mata</div>
-            <div class="comp-summary-name">${escapeHtml(activePublicComp)} ${escapeHtml(state.publicData?.meta?.temporada || '2026/27')}</div>
-          </div>
-          <div class="form-dots">${formHtml}</div>
-        </div>
-        <div class="kpi-grid">
-          <div class="kpi-card accent"><div class="kpi-label">Jogos</div><div class="kpi-value">${finished.length}</div><div class="kpi-sub">${v}V · ${e}E · ${d}D</div></div>
-          <div class="kpi-card"><div class="kpi-label">Pênaltis</div><div class="kpi-value">${penCount}</div><div class="kpi-sub">Disputas</div></div>
-          <div class="kpi-card"><div class="kpi-label">Gols Pró / Contra</div><div class="kpi-value">${gf} / ${gc}</div><div class="kpi-sub">Saldo: ${gf - gc >= 0 ? '+' : ''}${gf - gc}</div></div>
-          <div class="kpi-card"><div class="kpi-label">Última Fase</div><div class="kpi-value" style="font-size:1.15rem;">${escapeHtml(compGames[compGames.length - 1]?.fase || '—')}</div><div class="kpi-sub">Formato eliminatório</div></div>
-        </div>
-      </div>
-    `;
+    </div>
+  `;
 
   const lastFive = [...compGames].slice(-5).reverse();
   let listHtml = '<p class="muted" style="padding:1rem;">Nenhum jogo registrado nesta competição ainda.</p>';
 
   if (lastFive.length) {
-    if (isLeague) {
+    if (compObj.isLeague) {
       listHtml = `
         <table>
-          <thead>
-            <tr><th>Data</th><th>Rod.</th><th>Mando</th><th>Adversário</th><th>Placar</th><th>Res.</th></tr>
-          </thead>
+          <thead><tr><th>Data</th><th>Rod.</th><th>Mando</th><th>Adversário</th><th>Placar</th><th>Res.</th></tr></thead>
           <tbody>
             ${lastFive.map((j, i) => `
               <tr class="clickable-row" data-midx="${i}" title="Clique para ver os gols">
@@ -469,16 +592,14 @@ function renderPublicJogos(query = '') {
       listHtml = `
         <div class="ko-list">
           ${lastFive.map((j, i) => {
-            const hasPen = j.pen_pro !== '' && j.pen_pro != null && j.pen_contra !== '' && j.pen_contra != null;
+            const hasPen = j.pen_pro != null && j.pen_contra != null;
             const penHtml = hasPen ? `<span class="ko-pen">(${escapeHtml(j.pen_pro)} × ${escapeHtml(j.pen_contra)})</span>` : '';
-            const phaseLabel = j.fase || (j.rodada ? `Fase ${j.rodada}` : 'Mata-Mata');
-            const venue = String(j.mando || '').toLowerCase() === 'casa' ? 'Elland Road' : 'Fora de casa';
             return `
               <div class="ko-card clickable-row" data-midx="${i}">
-                <span class="ko-phase-pill">${escapeHtml(phaseLabel)}</span>
-                <div class="ko-meta">${escapeHtml(venue)} · <strong>${escapeHtml(formatDateBR(j.data))}</strong></div>
+                <span class="ko-phase-pill">${escapeHtml(j.fase || 'Mata-Mata')}</span>
+                <div class="ko-meta">${String(j.mando || '').toLowerCase() === 'casa' ? 'Elland Road' : 'Fora de casa'} · <strong>${escapeHtml(formatDateBR(j.data))}</strong></div>
                 <div class="ko-score-row">
-                  <span class="ko-team home">Leeds United</span>
+                  <span class="ko-team home">${escapeHtml(clubName)}</span>
                   <span class="ko-score">${escapeHtml(j.gf ?? 0)} ${penHtml} <span style="opacity:.5;font-size:1.1rem;">×</span> ${escapeHtml(j.gc ?? 0)}</span>
                   <span class="ko-team away">${escapeHtml(j.adversario || '')}</span>
                 </div>
@@ -491,12 +612,21 @@ function renderPublicJogos(query = '') {
     }
   }
 
-  target.innerHTML = switcherHtml + summaryHtml + listHtml;
+  target.innerHTML = showcaseHtml + listHtml;
 
-  target.querySelectorAll('.comp-btn').forEach(btn => {
+  el('ea-prev-comp')?.addEventListener('click', () => {
+    activePublicComp = PUBLIC_COMPS[(compIdx - 1 + PUBLIC_COMPS.length) % PUBLIC_COMPS.length].key;
+    renderPublicJogos(query);
+  });
+  el('ea-next-comp')?.addEventListener('click', () => {
+    activePublicComp = PUBLIC_COMPS[(compIdx + 1) % PUBLIC_COMPS.length].key;
+    renderPublicJogos(query);
+  });
+
+  target.querySelectorAll('.ea-node').forEach(btn => {
     btn.addEventListener('click', () => {
-      activePublicComp = btn.dataset.comp;
-      renderPublicJogos(query);
+      const p = starters.find(x => x.nome === btn.dataset.pname);
+      if (p) openPublicPlayerCard(p);
     });
   });
 
@@ -1429,6 +1559,17 @@ function parseTable(rawRows, headerIdx = -1) {
       return obj;
     });
 }
+
+function formatCellSmart(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) return escapeHtml(formatDateBR(val));
+  const s = String(val).trim();
+  if (['V', 'E', 'D', 'Apto', 'Lesionado', 'Suspenso', 'Renovar', 'Vencido', 'OK', 'Vigente'].includes(s) || s.includes('Urgente')) {
+    return formatBadge(s);
+  }
+  return escapeHtml(s);
+}
+
 function formatBadge(val) {
   const s = String(val ?? '').trim();
   if (!s) return '';
