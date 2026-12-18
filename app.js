@@ -141,7 +141,7 @@ function bindEvents() {
 
 function getLogoForClub(clubName) {
   if (!clubName) return CLUB_LOGOS['Leeds United'];
-  const key = Object.keys(CLUB_LOGOS).find(k => clubName.toLowerCase().includes(k.toLowerCase()));
+  const key = Object.keys(CLUB_LOGOS).find(k => String(clubName).toLowerCase().includes(k.toLowerCase()));
   return key ? CLUB_LOGOS[key] : null;
 }
 
@@ -227,7 +227,7 @@ function renderPublicData() {
   if (el('hero-club-meta')) el('hero-club-meta').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
   if (el('pub-next-match')) el('pub-next-match').textContent = d.proximo_jogo || 'Sem partida agendada';
 
-  const encerrados = (d.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const encerrados = (d.jogos || []).filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   const v = encerrados.filter(j => j.resultado === 'V').length;
   const e = encerrados.filter(j => j.resultado === 'E').length;
   const der = encerrados.filter(j => j.resultado === 'D').length;
@@ -319,7 +319,7 @@ function renderPublicStarsAndLevel() {
 }
 
 function calcLevelFromPublic(dPub) {
-  const jogos = (dPub?.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const jogos = (dPub?.jogos || []).filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   const v = jogos.filter(j => j.resultado === 'V').length;
   const e = jogos.filter(j => j.resultado === 'E').length;
   const gf = jogos.reduce((s, j) => s + (Number(j.gf) || 0), 0);
@@ -339,7 +339,7 @@ function getStarInfoFromPublicOrCoach(dCoach, dPub) {
   }
   const elenco = dPub?.elenco || [];
   if (elenco.length) {
-    const avg = elenco.reduce((s, p) => s + (Number(p.overall) || 0), 0) / elenco.length;
+    const avg = elenco.reduce((s, p) => s + (Number(p?.overall) || 0), 0) / elenco.length;
     const ovr = Math.round(avg);
     return { ovr, stars: ovrToStars(ovr) };
   }
@@ -349,7 +349,7 @@ function getStarInfoFromPublicOrCoach(dCoach, dPub) {
 function renderPublicElenco(query = '') {
   const q = query.trim().toLowerCase();
   const rows = (state.publicData?.elenco || [])
-    .filter(r => !q || String(r.nome).toLowerCase().includes(q) || String(r.posicao).toLowerCase().includes(q));
+    .filter(r => !q || String(r?.nome || '').toLowerCase().includes(q) || String(r?.posicao || '').toLowerCase().includes(q));
   renderObjectTable('pub-elenco-table', rows, [
     ['nome', 'Atleta'],
     ['posicao', 'Pos.'],
@@ -373,7 +373,7 @@ function normalizeCompName(raw) {
 }
 
 function getCompStatusInfo(compObj, compGames) {
-  const finished = compGames.filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const finished = compGames.filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   if (compObj.isLeague) {
     return { text: `Na disputa · ${finished.length} jogo(s) encerrado(s)`, active: true };
   }
@@ -386,7 +386,7 @@ function getCompStatusInfo(compObj, compGames) {
   const penWon = last.pen_pro != null && last.pen_contra != null && Number(last.pen_pro) > Number(last.pen_contra);
 
   if (res === 'D' || penLost) {
-    return { text: `Eliminado por ${last.adversario} (${last.fase || 'Mata-Mata'})`, active: false };
+    return { text: `Eliminado por ${last.adversario || 'adversário'} (${last.fase || 'Mata-Mata'})`, active: false };
   }
   if (penWon) {
     return { text: `Classificado nos pênaltis (${last.fase || 'Mata-Mata'})`, active: true };
@@ -397,21 +397,24 @@ function getCompStatusInfo(compObj, compGames) {
 function getStartersForComp(compGames) {
   const elenco = state.publicData?.elenco || [];
   const atuacoes = state.publicData?.atuacoes || [];
-  const finished = compGames.filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const finished = compGames.filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   const lastMatch = finished[finished.length - 1] || null;
+
+  const safeName = (obj) => String(obj?.nome || obj?.atleta || obj?.jogador || '').trim();
 
   let starters = [];
   if (lastMatch && atuacoes.length) {
-    const matchRows = atuacoes.filter(a => String(a.id_jogo) === String(lastMatch.id));
+    const matchRows = atuacoes.filter(a => String(a?.id_jogo ?? '') === String(lastMatch?.id ?? ''));
     const tRows = matchRows.filter(a => {
-      const t = String(a.titular || '').toLowerCase();
+      const t = String(a?.titular || '').toLowerCase();
       return t === 'sim' || t === 's' || t === '1' || t.includes('titular');
     });
     const pick = tRows.length >= 11 ? tRows.slice(0, 11) : matchRows.slice(0, 11);
     starters = pick.map(a => {
-      const p = elenco.find(e => e.nome.toLowerCase() === a.nome.toLowerCase()) || {};
+      const aNome = safeName(a);
+      const p = elenco.find(e => safeName(e).toLowerCase() === aNome.toLowerCase()) || {};
       return {
-        nome: p.nome || a.nome,
+        nome: safeName(p) || aNome || 'Atleta',
         posicao: p.posicao || a.posicao || 'MC',
         overall: p.overall || 75,
         jogos: p.jogos || 0,
@@ -424,15 +427,18 @@ function getStartersForComp(compGames) {
   }
 
   if (starters.length < 11 && elenco.length) {
-    const sorted = [...elenco].sort((a, b) => (b.titular - a.titular) || (b.overall - a.overall));
-    starters = sorted.slice(0, 11);
+    const valid = elenco
+      .filter(e => safeName(e))
+      .map(e => ({ ...e, nome: safeName(e) }))
+      .sort((a, b) => (Number(b.titular) || 0) - (Number(a.titular) || 0) || (Number(b.overall) || 0) - (Number(a.overall) || 0));
+    starters = valid.slice(0, 11);
   }
   return { starters, lastMatch };
 }
 
 function splitFormationLines(starters) {
   const gk = [], def = [], mid = [], att = [];
-  const up = (p) => String(p.posicao || '').toUpperCase();
+  const up = (p) => String(p?.posicao || '').toUpperCase();
   starters.forEach(p => {
     const pos = up(p);
     if (pos.includes('GOL') || pos === 'GK') gk.push(p);
@@ -467,19 +473,19 @@ function openPublicPlayerCard(p) {
   el('pub-player-modal-body').innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;">
       <div>
-        <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">${escapeHtml(p.posicao || '—')}</div>
-        <h3 style="margin:0;font-size:1.25rem;">${escapeHtml(p.nome)}</h3>
+        <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;">${escapeHtml(p?.posicao || '—')}</div>
+        <h3 style="margin:0;font-size:1.25rem;">${escapeHtml(p?.nome || 'Atleta')}</h3>
       </div>
       <div style="text-align:center;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:0.35rem 0.7rem;">
         <div style="font-size:0.62rem;color:var(--muted);font-weight:700;">OVR</div>
-        <div style="font-size:1.35rem;font-weight:900;color:var(--accent);">${escapeHtml(p.overall || 0)}</div>
+        <div style="font-size:1.35rem;font-weight:900;color:var(--accent);">${escapeHtml(p?.overall || 0)}</div>
       </div>
     </div>
     <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);gap:0.55rem;">
-      <div class="kpi-card"><div class="kpi-label">Partidas</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.jogos || 0)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Minutos</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.minutos || 0)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Nota Média</div><div class="kpi-value" style="font-size:1.25rem;">${Number(p.nota_media || 0).toFixed(2)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Gols / Assist.</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p.gols || 0)} / ${escapeHtml(p.assistencias || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Partidas</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p?.jogos || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Minutos</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p?.minutos || 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Nota Média</div><div class="kpi-value" style="font-size:1.25rem;">${Number(p?.nota_media || 0).toFixed(2)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Gols / Assist.</div><div class="kpi-value" style="font-size:1.25rem;">${escapeHtml(p?.gols || 0)} / ${escapeHtml(p?.assistencias || 0)}</div></div>
     </div>
   `;
   modal.classList.remove('hidden');
@@ -491,19 +497,19 @@ function renderPublicJogos(query = '') {
 
   const q = query.trim().toLowerCase();
   const allJogos = (state.publicData?.jogos || []).filter(j =>
-    !q || String(j.adversario).toLowerCase().includes(q)
+    !q || String(j?.adversario || '').toLowerCase().includes(q)
   );
 
   const compIdx = Math.max(0, PUBLIC_COMPS.findIndex(c => c.key === activePublicComp));
   const compObj = PUBLIC_COMPS[compIdx];
-  const compGames = allJogos.filter(j => normalizeCompName(j.competicao) === compObj.key);
+  const compGames = allJogos.filter(j => normalizeCompName(j?.competicao) === compObj.key);
 
   const clubName = state.publicData?.meta?.clube || 'Leeds United';
   const clubLogo = getLogoForClub(clubName) || 'leeds.png';
 
   const findSectorOvr = (prefix, fallback) => {
     const row = (state.publicData?.estrelas || []).find(r => String(r?.[0] || '').toUpperCase().startsWith(prefix));
-    return row ? Math.round(parseFloat(String(row[1]).replace(',', '.')) || fallback) : fallback;
+    return row ? Math.round(parseFloat(String(row[1] ?? '0').replace(',', '.')) || fallback) : fallback;
   };
   const starInfo = getStarInfoFromPublicOrCoach(state.coachData || state.publicData || {}, state.publicData || {});
   const attOvr = findSectorOvr('ATAQUE', starInfo.ovr);
@@ -518,12 +524,16 @@ function renderPublicJogos(query = '') {
   const { starters, lastMatch } = getStartersForComp(compGames);
   const lines = splitFormationLines(starters);
 
-  const renderNode = (p, isGk = false) => `
-    <button type="button" class="ea-node" data-pname="${escapeHtml(p.nome)}" title="Ver ficha de ${escapeHtml(p.nome)}">
-      <span class="ea-node-chip ${isGk ? 'gk' : ''}">${escapeHtml(p.overall || 0)} · ${escapeHtml(p.posicao || '')}</span>
-      <span class="ea-node-name">${escapeHtml(p.nome.split(' ').slice(-1)[0])}</span>
-    </button>
-  `;
+  const renderNode = (p, isGk = false) => {
+    const fullName = String(p?.nome || 'Atleta').trim();
+    const shortName = fullName.split(' ').filter(Boolean).slice(-1)[0] || fullName;
+    return `
+      <button type="button" class="ea-node" data-pname="${escapeHtml(fullName)}" title="Ver ficha de ${escapeHtml(fullName)}">
+        <span class="ea-node-chip ${isGk ? 'gk' : ''}">${escapeHtml(p?.overall || 0)} · ${escapeHtml(p?.posicao || '')}</span>
+        <span class="ea-node-name">${escapeHtml(shortName)}</span>
+      </button>
+    `;
+  };
 
   const showcaseHtml = `
     <div class="ea-showcase">
@@ -554,7 +564,7 @@ function renderPublicJogos(query = '') {
       <div class="ea-pitch-card">
         <div class="ea-pitch-head">
           <span class="ea-pitch-title">11 Titulares · ${escapeHtml(compObj.label)}</span>
-          <span class="ea-pitch-sub">${lastMatch ? `Último jogo: vs ${escapeHtml(lastMatch.adversario)} (${escapeHtml(formatDateBR(lastMatch.data))})` : 'Clique em um jogador para ver a ficha'}</span>
+          <span class="ea-pitch-sub">${lastMatch ? `Último jogo: vs ${escapeHtml(lastMatch.adversario || '')} (${escapeHtml(formatDateBR(lastMatch.data))})` : 'Clique em um jogador para ver a ficha'}</span>
         </div>
         <div class="ea-pitch">
           <div class="ea-pitch-row">${lines.att.map(p => renderNode(p)).join('')}</div>
@@ -838,7 +848,7 @@ function renderCoachTab(tabKey, query = '') {
 function renderCoachExecutiveSummary() {
   const d = state.coachData || {};
   const jogos = parseTable(d.jogos, -1);
-  const encerrados = jogos.filter(j => String(j['Situação']).toLowerCase() === 'encerrado');
+  const encerrados = jogos.filter(j => String(j?.['Situação'] || '').toLowerCase() === 'encerrado');
   const v = encerrados.filter(j => j['V / E / D'] === 'V').length;
   const e = encerrados.filter(j => j['V / E / D'] === 'E').length;
   const der = encerrados.filter(j => j['V / E / D'] === 'D').length;
@@ -846,7 +856,7 @@ function renderCoachExecutiveSummary() {
   const bilheteria = encerrados.reduce((s, j) => s + toNum(j['Bilheteria']), 0);
   const elenco = (d.elenco || []).slice(1).filter(r => r && r[1] !== '' && r[1] !== null && r[1] !== undefined);
   const caixa = (d.caixa || []).slice(2).filter(r => r.some(c => c !== '' && c !== null));
-  const urgentes = caixa.filter(r => String(r[0]).toLowerCase().includes('urgente'));
+  const urgentes = caixa.filter(r => String(r[0] || '').toLowerCase().includes('urgente'));
 
   const kpisHtml = `
     <div class="kpi-grid">
@@ -976,7 +986,7 @@ function getMilestoneTitles(d) {
 function buildLevelCardHtml(d) {
   const profile = getSavedProfile(d);
   const lv = getLevelInfo(d);
-  const initials = profile.name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'TR';
+  const initials = String(profile?.name || 'TR').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'TR';
   const clubLogo = getLogoForClub(state.coachClub || 'Leeds United');
   const avatarSrc = profile.avatar || clubLogo;
 
@@ -1073,8 +1083,8 @@ function handleAvatarUpload(e) {
 function updateAvatarPreview(src) {
   const img = el('pf-avatar-preview');
   const fb = el('pf-avatar-fallback');
-  const name = el('pf-name-input')?.value.trim() || 'TR';
-  if (fb) fb.textContent = name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const name = String(el('pf-name-input')?.value.trim() || 'TR');
+  if (fb) fb.textContent = name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'TR';
 
   if (src) {
     if (img) {
@@ -1198,13 +1208,13 @@ function renderCoachElencoLean(rawRows, query = '') {
 
 function openPlayerModal(p) {
   if (!el('player-modal')) return;
-  const parts = p.rp.split('·').map(s => s.trim()).filter(Boolean);
+  const parts = String(p?.rp || '').split('·').map(s => s.trim()).filter(Boolean);
   const age = parts[0] || '—';
   const foot = parts[1] || '—';
   const height = parts[2] || '';
   const country = parts[3] || '';
 
-  const initials = p.nome.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const initials = String(p?.nome || 'JG').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
   el('pm-avatar').textContent = initials || 'JG';
   el('pm-id').textContent = `ID ${p.id}`;
   el('pm-name').textContent = p.nome;
@@ -1264,7 +1274,7 @@ function openPlayerModal(p) {
  * ABA ESTRELAS — CARD SIMPLIFICADO + SETA DINÂMICA (▲ / ▼)
  * ========================================================= */
 function renderCoachEstrelas(rawRows) {
-  const clubName = state.coachClub || state.publicData?.meta?.clube || 'Leeds United';
+  const clubName = String(state.coachClub || state.publicData?.meta?.clube || 'Leeds United');
   const findSector = (prefix) => {
     const row = (rawRows || []).find(r =>
       String(r?.[0] ?? '').trim().toUpperCase().startsWith(prefix)
@@ -1315,7 +1325,7 @@ function renderCoachEstrelas(rawRows) {
     '<span class="star-empty">★</span>'.repeat(emptyStars);
 
   const logoSrc = getLogoForClub(clubName);
-  const initials = clubName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const initials = clubName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'LU';
   const crestHtml = logoSrc
     ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(clubName)}" class="stars-crest"
          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
@@ -1393,7 +1403,7 @@ function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all') {
   const target = el(containerId);
   if (!target) return;
 
-  const jogos = (dPub?.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const jogos = (dPub?.jogos || []).filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   const totalJ = jogos.length;
   const totalV = jogos.filter(j => j.resultado === 'V').length;
   const totalG = jogos.reduce((s, j) => s + (Number(j.gf) || 0), 0);
