@@ -9,7 +9,10 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-badge">VMC</span>
+      <div class="club-logo-wrap" id="header-logo-wrap">
+        <img id="header-club-logo" class="club-logo hidden" alt="Escudo do clube" />
+        <span id="header-logo-fallback" class="brand-badge">VMC</span>
+      </div>
       <div>
         <h1 id="club-title">Verify My Club 3.1</h1>
         <p id="club-subtitle" class="muted">Carregando dados...</p>
@@ -27,6 +30,21 @@
   <main class="container">
     <!-- MODO PÚBLICO -->
     <section id="public-view">
+      <div class="hero-card">
+        <div class="hero-left">
+          <img id="hero-club-logo" class="hero-logo hidden" alt="Escudo do clube" />
+          <div>
+            <span class="eyebrow">Portal Oficial da Carreira</span>
+            <h2 id="hero-club-name">Leeds United</h2>
+            <p id="hero-club-meta" class="muted">Elland Road</p>
+          </div>
+        </div>
+        <div class="hero-next">
+          <span class="eyebrow">Próximo Jogo</span>
+          <p id="pub-next-match" class="highlight-text">—</p>
+        </div>
+      </div>
+
       <nav class="tabs" id="public-tabs">
         <button class="tab active" data-tab="pub-resumo">Visão Geral</button>
         <button class="tab" data-tab="pub-elenco">Elenco</button>
@@ -37,11 +55,9 @@
       <div id="pub-resumo" class="tab-panel active">
         <div class="kpi-grid" id="pub-kpis"></div>
         <div class="card">
-          <h2>Próximo Jogo</h2>
-          <p id="pub-next-match" class="highlight-text">—</p>
-        </div>
-        <div class="card">
-          <h2>Últimos Resultados</h2>
+          <div class="card-header">
+            <h2>Últimos Resultados</h2>
+          </div>
           <div class="table-wrap" id="pub-last-matches"></div>
         </div>
       </div>
@@ -77,9 +93,12 @@
     <!-- MODO TREINADOR (AUTENTICADO — 100% DOS DADOS) -->
     <section id="coach-view" class="hidden">
       <div class="coach-banner">
-        <div>
-          <strong id="coach-club-label">Painel do Treinador</strong>
-          <span class="muted" id="coach-sheet-label"></span>
+        <div class="coach-banner-club">
+          <img id="coach-club-logo" class="mini-logo hidden" alt="Escudo do clube" />
+          <div>
+            <strong id="coach-club-label">Painel do Treinador</strong>
+            <span class="muted" id="coach-sheet-label"></span>
+          </div>
         </div>
         <span class="badge-auth">Acesso Autenticado · Todos os Dados</span>
       </div>
@@ -87,9 +106,15 @@
       <div class="coach-layout">
         <aside class="sidebar" id="coach-sidebar"></aside>
         <div class="coach-content">
-          <div class="card">
+          <!-- Painel estruturado para a aba ativa -->
+          <div id="coach-summary-panel" class="hidden"></div>
+
+          <div class="card" id="coach-table-card">
             <div class="card-header">
-              <h2 id="coach-tab-title">HOME</h2>
+              <div>
+                <h2 id="coach-tab-title">Resumo</h2>
+                <p id="coach-tab-count" class="muted"></p>
+              </div>
               <input type="search" id="search-coach-table" class="input" placeholder="Filtrar linhas nesta aba..." />
             </div>
             <div class="table-wrap" id="coach-table-container"></div>
@@ -103,7 +128,10 @@
   <div id="login-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="login-heading">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="login-heading">Login do Treinador</h2>
+        <div class="modal-title-wrap">
+          <img id="modal-club-logo" class="mini-logo hidden" alt="Escudo" />
+          <h2 id="login-heading">Login do Treinador</h2>
+        </div>
         <button id="btn-close-login" class="btn-icon" aria-label="Fechar">&times;</button>
       </div>
       <p class="muted modal-desc">Informe seu usuário e senha para abrir todos os dados do seu clube.</p>
