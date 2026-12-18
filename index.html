@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify My Club 3.1 — Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">VMC</span>
+      <div>
+        <h1 id="club-title">Verify My Club 3.1</h1>
+        <p id="club-subtitle" class="muted">Carregando dados...</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="sync-status" class="status-pill">Sincronizando...</span>
+      <button id="btn-refresh" class="btn btn-ghost" title="Atualizar agora">Atualizar</button>
+      <button id="btn-open-login" class="btn btn-primary">Área do Treinador</button>
+      <button id="btn-logout" class="btn btn-danger hidden">Sair</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- MODO PÚBLICO -->
+    <section id="public-view">
+      <nav class="tabs" id="public-tabs">
+        <button class="tab active" data-tab="pub-resumo">Visão Geral</button>
+        <button class="tab" data-tab="pub-elenco">Elenco</button>
+        <button class="tab" data-tab="pub-jogos">Jogos & Resultados</button>
+        <button class="tab" data-tab="pub-trofeus">Troféus & Marcos</button>
+      </nav>
+
+      <div id="pub-resumo" class="tab-panel active">
+        <div class="kpi-grid" id="pub-kpis"></div>
+        <div class="card">
+          <h2>Próximo Jogo</h2>
+          <p id="pub-next-match" class="highlight-text">—</p>
+        </div>
+        <div class="card">
+          <h2>Últimos Resultados</h2>
+          <div class="table-wrap" id="pub-last-matches"></div>
+        </div>
+      </div>
+
+      <div id="pub-elenco" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Elenco</h2>
+            <input type="search" id="search-pub-elenco" class="input" placeholder="Buscar atleta ou posição..." />
+          </div>
+          <div class="table-wrap" id="pub-elenco-table"></div>
+        </div>
+      </div>
+
+      <div id="pub-jogos" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Jogos e Resultados</h2>
+            <input type="search" id="search-pub-jogos" class="input" placeholder="Buscar adversário ou competição..." />
+          </div>
+          <div class="table-wrap" id="pub-jogos-table"></div>
+        </div>
+      </div>
+
+      <div id="pub-trofeus" class="tab-panel">
+        <div class="card">
+          <h2>Troféus e Marcos</h2>
+          <div class="table-wrap" id="pub-trofeus-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODO TREINADOR (AUTENTICADO — 100% DOS DADOS) -->
+    <section id="coach-view" class="hidden">
+      <div class="coach-banner">
+        <div>
+          <strong id="coach-club-label">Painel do Treinador</strong>
+          <span class="muted" id="coach-sheet-label"></span>
+        </div>
+        <span class="badge-auth">Acesso Autenticado · Todos os Dados</span>
+      </div>
+
+      <div class="coach-layout">
+        <aside class="sidebar" id="coach-sidebar"></aside>
+        <div class="coach-content">
+          <div class="card">
+            <div class="card-header">
+              <h2 id="coach-tab-title">HOME</h2>
+              <input type="search" id="search-coach-table" class="input" placeholder="Filtrar linhas nesta aba..." />
+            </div>
+            <div class="table-wrap" id="coach-table-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL DE LOGIN -->
+  <div id="login-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="login-heading">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="login-heading">Login do Treinador</h2>
+        <button id="btn-close-login" class="btn-icon" aria-label="Fechar">&times;</button>
+      </div>
+      <p class="muted modal-desc">Informe seu usuário e senha para abrir todos os dados do seu clube.</p>
+      <form id="login-form">
+        <label class="field">
+          <span>Usuário</span>
+          <input type="text" id="login-user" class="input" required autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input type="password" id="login-pass" class="input" required autocomplete="current-password" />
+        </label>
+        <p id="login-error" class="error-text hidden"></p>
+        <button type="submit" id="btn-submit-login" class="btn btn-primary btn-full">Entrar</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
