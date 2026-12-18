@@ -1,47 +1,74 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycby9-VqZR4xY_CkkRe3t_n97SOMmo4QJw8UH3g4h8ZB_9PiBzGiYhURxdWQhbTIwOQC0/exec';
-const AUTO_REFRESH_MS = 5 * 60 * 1000; // 5 minutos
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
-const COACH_TABS = [
-  ['home', 'HOME'],
-  ['portal', 'PORTAL'],
-  ['caixa', 'CAIXA'],
-  ['relatorio', 'RELATORIO'],
-  ['jogos', 'JOGOS'],
-  ['atuacoes', 'ATUACOES'],
-  ['folha', 'FOLHA'],
-  ['financas', 'FINANCAS'],
-  ['base_aval', 'BASE_AVAL'],
-  ['metas', 'METAS'],
-  ['trofeus', 'TROFEUS'],
-  ['elenco', 'ELENCO'],
-  ['estrelas', 'ESTRELAS'],
-  ['comissao', 'COMISSAO'],
-  ['funcionarios', 'FUNCIONARIOS'],
-  ['clube', 'CLUBE'],
-  ['estadio', 'ESTADIO'],
-  ['base', 'BASE'],
-  ['temporadas', 'TEMPORADAS']
+/**
+ * Escudo por clube.
+ * Basta salvar a imagem "leeds.png" na mesma pasta do index.html
+ * (ou trocar por uma URL direta da imagem).
+ */
+const CLUB_LOGOS = {
+  'Leeds United': 'leeds.png',
+  'leeds': 'leeds.png'
+};
+
+const COACH_GROUPS = [
+  {
+    label: 'Painéis',
+    tabs: [
+      ['resumo', 'Resumo Executivo'],
+      ['caixa', 'Caixa de Mensagens'],
+      ['relatorio', 'Relatório']
+    ]
+  },
+  {
+    label: 'Futebol',
+    tabs: [
+      ['elenco', 'Elenco Completo'],
+      ['jogos', 'Jogos & Bilheteria'],
+      ['atuacoes', 'Súmulas / Atuações'],
+      ['estrelas', 'Estrelas']
+    ]
+  },
+  {
+    label: 'Financeiro',
+    tabs: [
+      ['financas', 'Finanças & Contratos'],
+      ['folha', 'Folha Mensal']
+    ]
+  },
+  {
+    label: 'Clube & Gestão',
+    tabs: [
+      ['comissao', 'Comissão Técnica'],
+      ['funcionarios', 'Funcionários'],
+      ['clube', 'Clube'],
+      ['estadio', 'Estádio'],
+      ['base', 'Base'],
+      ['base_aval', 'Avaliações Base'],
+      ['metas', 'Metas'],
+      ['trofeus', 'Troféus'],
+      ['temporadas', 'Temporadas']
+    ]
+  }
 ];
 
 const state = {
   publicData: null,
   coachData: null,
-  activeCoachTab: 'home',
+  coachClub: 'Leeds United',
+  activeCoachTab: 'resumo',
   refreshTimer: null
 };
 
 const el = (id) => document.getElementById(id);
 
-/* =========================================================
- * INICIALIZAÇÃO E EVENTOS
- * ========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
+  applyClubLogo('Leeds United');
   bindEvents();
   initApp();
 });
 
 function bindEvents() {
-  // Abas públicas
   document.querySelectorAll('#public-tabs .tab').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#public-tabs .tab').forEach(b => b.classList.remove('active'));
@@ -51,7 +78,6 @@ function bindEvents() {
     });
   });
 
-  // Botões principais
   el('btn-refresh').addEventListener('click', () => initApp(true));
   el('btn-open-login').addEventListener('click', () => {
     el('login-error').classList.add('hidden');
@@ -62,19 +88,43 @@ function bindEvents() {
   el('btn-logout').addEventListener('click', logout);
   el('login-form').addEventListener('submit', handleLoginSubmit);
 
-  // Filtros de busca
   el('search-pub-elenco').addEventListener('input', (e) => renderPublicElenco(e.target.value));
   el('search-pub-jogos').addEventListener('input', (e) => renderPublicJogos(e.target.value));
-  el('search-coach-table').addEventListener('input', (e) => renderCoachTable(state.activeCoachTab, e.target.value));
+  el('search-coach-table').addEventListener('input', (e) => renderCoachTab(state.activeCoachTab, e.target.value));
+}
+
+function getLogoForClub(clubName) {
+  if (!clubName) return CLUB_LOGOS['Leeds United'];
+  const key = Object.keys(CLUB_LOGOS).find(k => clubName.toLowerCase().includes(k.toLowerCase()));
+  return key ? CLUB_LOGOS[key] : null;
+}
+
+function applyClubLogo(clubName) {
+  const src = getLogoForClub(clubName);
+  const imgs = ['header-club-logo', 'hero-club-logo', 'coach-club-logo', 'modal-club-logo'];
+  imgs.forEach(id => {
+    const img = el(id);
+    if (!img) return;
+    if (!src) {
+      img.classList.add('hidden');
+      return;
+    }
+    img.onerror = () => {
+      img.classList.add('hidden');
+      if (id === 'header-club-logo') el('header-logo-fallback').classList.remove('hidden');
+    };
+    img.onload = () => {
+      img.classList.remove('hidden');
+      if (id === 'header-club-logo') el('header-logo-fallback').classList.add('hidden');
+    };
+    img.src = src;
+  });
 }
 
 async function initApp(forceNoCache = false) {
   const token = sessionStorage.getItem('vmc_token');
-  if (token) {
-    await loadCoachData(token);
-  } else {
-    await loadPublicData(forceNoCache);
-  }
+  if (token) await loadCoachData(token);
+  else await loadPublicData(forceNoCache);
 
   if (state.refreshTimer) clearInterval(state.refreshTimer);
   state.refreshTimer = setInterval(() => {
@@ -96,8 +146,7 @@ function setSyncStatus(text, kind = '') {
 async function loadPublicData(forceNoCache = false) {
   setSyncStatus('Sincronizando...');
   try {
-    const url = `${API_URL}?mode=public${forceNoCache ? '&nocache=1' : ''}`;
-    const res = await fetch(url);
+    const res = await fetch(`${API_URL}?mode=public${forceNoCache ? '&nocache=1' : ''}`);
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || 'Erro ao carregar dados públicos.');
 
@@ -122,11 +171,15 @@ function renderPublicData() {
   const d = state.publicData;
   if (!d) return;
 
-  el('club-title').textContent = d.meta?.clube || 'Verify My Club 3.1';
+  const clubName = d.meta?.clube || 'Leeds United';
+  applyClubLogo(clubName);
+
+  el('club-title').textContent = clubName;
   el('club-subtitle').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
+  el('hero-club-name').textContent = clubName;
+  el('hero-club-meta').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
   el('pub-next-match').textContent = d.proximo_jogo || 'Sem partida agendada';
 
-  // KPIs calculados apenas a partir dos jogos retornados
   const encerrados = (d.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
   const v = encerrados.filter(j => j.resultado === 'V').length;
   const e = encerrados.filter(j => j.resultado === 'E').length;
@@ -137,48 +190,38 @@ function renderPublicData() {
   const aprov = encerrados.length ? ((pts / (encerrados.length * 3)) * 100).toFixed(1) + '%' : '0%';
 
   el('pub-kpis').innerHTML = [
-    ['Jogos', encerrados.length],
-    ['Vitórias / Empates / Derrotas', `${v} / ${e} / ${der}`],
-    ['Pontos', pts],
-    ['Aproveitamento', aprov],
-    ['Gols Pró / Contra', `${gf} / ${gc}`],
-    ['Saldo', gf - gc]
-  ].map(([label, val]) => `
-    <div class="kpi-card">
+    ['Jogos', encerrados.length, 'Partidas encerradas', false],
+    ['Pontos', pts, `${v}V · ${e}E · ${der}D`, true],
+    ['Aproveitamento', aprov, 'Na temporada', false],
+    ['Gols Pró / Contra', `${gf} / ${gc}`, `Saldo: ${gf - gc >= 0 ? '+' : ''}${gf - gc}`, false]
+  ].map(([label, val, sub, accent]) => `
+    <div class="kpi-card${accent ? ' accent' : ''}">
       <div class="kpi-label">${escapeHtml(label)}</div>
       <div class="kpi-value">${escapeHtml(String(val))}</div>
+      <div class="kpi-sub">${escapeHtml(sub)}</div>
     </div>
   `).join('');
 
-  // Últimos 5 resultados
-  const ultimos = [...encerrados].slice(-5).reverse();
-  renderObjectTable(
-    'pub-last-matches',
-    ultimos,
-    [
-      ['data', 'Data'],
-      ['competicao', 'Competição'],
-      ['mando', 'Mando'],
-      ['adversario', 'Adversário'],
-      ['gf', 'GF'],
-      ['gc', 'GC'],
-      ['resultado', 'Res.']
-    ]
-  );
+  renderObjectTable('pub-last-matches', [...encerrados].slice(-5).reverse(), [
+    ['data', 'Data'],
+    ['competicao', 'Competição'],
+    ['mando', 'Mando'],
+    ['adversario', 'Adversário'],
+    ['placar', 'Placar'],
+    ['resultado', 'Res.']
+  ]);
 
   renderPublicElenco(el('search-pub-elenco').value);
   renderPublicJogos(el('search-pub-jogos').value);
-  renderRawTable('pub-trofeus-table', d.trofeus || []);
+  renderCleanRawTable('pub-trofeus-table', d.trofeus || []);
 }
 
 function renderPublicElenco(query = '') {
   const q = query.trim().toLowerCase();
-  const rows = (state.publicData?.elenco || []).filter(r =>
-    !q || String(r.nome).toLowerCase().includes(q) || String(r.posicao).toLowerCase().includes(q)
-  );
+  const rows = (state.publicData?.elenco || [])
+    .filter(r => !q || String(r.nome).toLowerCase().includes(q) || String(r.posicao).toLowerCase().includes(q));
   renderObjectTable('pub-elenco-table', rows, [
-    ['id', 'ID'],
-    ['nome', 'Nome'],
+    ['nome', 'Atleta'],
     ['posicao', 'Pos.'],
     ['situacao', 'Situação'],
     ['overall', 'OVR'],
@@ -194,20 +237,16 @@ function renderPublicElenco(query = '') {
 
 function renderPublicJogos(query = '') {
   const q = query.trim().toLowerCase();
-  const rows = [...(state.publicData?.jogos || [])].reverse().filter(r =>
-    !q || String(r.adversario).toLowerCase().includes(q) || String(r.competicao).toLowerCase().includes(q)
-  );
+  const rows = [...(state.publicData?.jogos || [])].reverse()
+    .filter(r => !q || String(r.adversario).toLowerCase().includes(q) || String(r.competicao).toLowerCase().includes(q));
   renderObjectTable('pub-jogos-table', rows, [
-    ['id', 'ID'],
     ['data', 'Data'],
     ['competicao', 'Competição'],
     ['rodada', 'Rod.'],
     ['mando', 'Mando'],
     ['adversario', 'Adversário'],
-    ['gf', 'GF'],
-    ['gc', 'GC'],
+    ['placar', 'Placar'],
     ['resultado', 'Res.'],
-    ['situacao', 'Situação'],
     ['pagantes', 'Público'],
     ['relato', 'Relato']
   ]);
@@ -227,7 +266,6 @@ async function handleLoginSubmit(e) {
   try {
     const user = el('login-user').value.trim();
     const password = el('login-pass').value;
-
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -238,7 +276,6 @@ async function handleLoginSubmit(e) {
 
     sessionStorage.setItem('vmc_token', json.token);
     sessionStorage.setItem('vmc_clube', json.clube);
-
     el('login-form').reset();
     el('login-modal').classList.add('hidden');
     await loadCoachData(json.token);
@@ -256,9 +293,7 @@ async function logout() {
   sessionStorage.removeItem('vmc_token');
   sessionStorage.removeItem('vmc_clube');
   state.coachData = null;
-  if (token) {
-    fetch(`${API_URL}?mode=logout&token=${encodeURIComponent(token)}`).catch(() => {});
-  }
+  if (token) fetch(`${API_URL}?mode=logout&token=${encodeURIComponent(token)}`).catch(() => {});
   await loadPublicData(false);
 }
 
@@ -267,7 +302,6 @@ async function loadCoachData(token) {
   try {
     const res = await fetch(`${API_URL}?mode=coach&token=${encodeURIComponent(token)}`);
     const json = await res.json();
-
     if (!json.ok) {
       sessionStorage.removeItem('vmc_token');
       sessionStorage.removeItem('vmc_clube');
@@ -277,9 +311,11 @@ async function loadCoachData(token) {
     }
 
     state.coachData = json.data;
-    showCoachView(json.clube);
+    state.coachClub = json.clube || 'Leeds United';
+    applyClubLogo(state.coachClub);
+    showCoachView(state.coachClub);
     buildCoachSidebar();
-    renderCoachTable(state.activeCoachTab, el('search-coach-table').value);
+    renderCoachTab(state.activeCoachTab, el('search-coach-table').value);
     setSyncStatus('Atualizado às ' + formatTime(json.data?.meta?.ultima_sincronizacao), 'ok');
   } catch (err) {
     setSyncStatus('Erro ao carregar painel', 'err');
@@ -292,18 +328,21 @@ function showCoachView(clube) {
   el('btn-open-login').classList.add('hidden');
   el('btn-logout').classList.remove('hidden');
 
-  el('club-title').textContent = clube || 'Área do Treinador';
-  el('club-subtitle').textContent = 'Modo Treinador · Visão Integral';
-  el('coach-club-label').textContent = `Clube: ${clube || ''}`;
-  el('coach-sheet-label').textContent = state.coachData?.meta?.planilha ? ` · Planilha: ${state.coachData.meta.planilha}` : '';
+  el('club-title').textContent = clube;
+  el('club-subtitle').textContent = 'Área do Treinador · Visão Completa';
+  el('coach-club-label').textContent = clube;
+  el('coach-sheet-label').textContent = state.coachData?.meta?.planilha ? ` · ${state.coachData.meta.planilha}` : '';
 }
 
 function buildCoachSidebar() {
   const sidebar = el('coach-sidebar');
-  sidebar.innerHTML = COACH_TABS.map(([key, label]) => `
-    <button class="${state.activeCoachTab === key ? 'active' : ''}" data-key="${key}">
-      ${escapeHtml(label)}
-    </button>
+  sidebar.innerHTML = COACH_GROUPS.map(g => `
+    <div class="sidebar-group">${escapeHtml(g.label)}</div>
+    ${g.tabs.map(([key, label]) => `
+      <button class="${state.activeCoachTab === key ? 'active' : ''}" data-key="${key}">
+        ${escapeHtml(label)}
+      </button>
+    `).join('')}
   `).join('');
 
   sidebar.querySelectorAll('button').forEach(btn => {
@@ -312,67 +351,236 @@ function buildCoachSidebar() {
       el('search-coach-table').value = '';
       sidebar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      el('coach-tab-title').textContent = btn.textContent.trim();
-      renderCoachTable(state.activeCoachTab, '');
+      renderCoachTab(state.activeCoachTab, '');
     });
   });
 }
 
-function renderCoachTable(tabKey, query = '') {
-  const rows = state.coachData?.[tabKey] || [];
-  renderRawTable('coach-table-container', rows, query);
+function renderCoachTab(tabKey, query = '') {
+  const summary = el('coach-summary-panel');
+  const tableCard = el('coach-table-card');
+  const label = COACH_GROUPS.flatMap(g => g.tabs).find(([k]) => k === tabKey)?.[1] || tabKey.toUpperCase();
+  el('coach-tab-title').textContent = label;
+
+  if (tabKey === 'resumo') {
+    summary.classList.remove('hidden');
+    tableCard.classList.add('hidden');
+    renderCoachExecutiveSummary();
+    return;
+  }
+
+  summary.classList.add('hidden');
+  tableCard.classList.remove('hidden');
+
+  const rawRows = state.coachData?.[tabKey] || [];
+  const count = renderCleanRawTable('coach-table-container', rawRows, query);
+  el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
 }
 
 /* =========================================================
- * RENDERIZAÇÃO GENÉRICA DE TABELAS
+ * RESUMO EXECUTIVO DO TREINADOR (SEM BAGUNÇA)
+ * ========================================================= */
+function renderCoachExecutiveSummary() {
+  const d = state.coachData || {};
+  const jogos = parseTable(d.jogos, 0);
+  const encerrados = jogos.filter(j => String(j['Situação']).toLowerCase() === 'encerrado');
+  const v = encerrados.filter(j => j['V / E / D'] === 'V').length;
+  const e = encerrados.filter(j => j['V / E / D'] === 'E').length;
+  const der = encerrados.filter(j => j['V / E / D'] === 'D').length;
+  const pts = encerrados.reduce((s, j) => s + (Number(j['Pontos']) || 0), 0);
+  const bilheteria = encerrados.reduce((s, j) => s + toNum(j['Bilheteria']), 0);
+  const elenco = parseTable(d.elenco, 1).filter(r => r['01    Cadastro/ID atleta'] || r['ID atleta'] || r['Nome']);
+  const caixa = (d.caixa || []).slice(2).filter(r => r.some(c => c !== '' && c !== null));
+  const urgentes = caixa.filter(r => String(r[0]).toLowerCase().includes('urgente'));
+
+  const kpisHtml = `
+    <div class="kpi-grid">
+      <div class="kpi-card accent">
+        <div class="kpi-label">Pontos</div>
+        <div class="kpi-value">${pts}</div>
+        <div class="kpi-sub">${v}V · ${e}E · ${der}D (${encerrados.length} J)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Atletas no Elenco</div>
+        <div class="kpi-value">${elenco.length || '—'}</div>
+        <div class="kpi-sub">Total cadastrado</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Bilheteria Acumulada</div>
+        <div class="kpi-value">${formatBRL(bilheteria)}</div>
+        <div class="kpi-sub">Soma de JOGOS</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Alertas Urgentes</div>
+        <div class="kpi-value">${urgentes.length}</div>
+        <div class="kpi-sub">${caixa.length} mensagens na Caixa</div>
+      </div>
+    </div>
+  `;
+
+  const alertsHtml = urgentes.length
+    ? urgentes.slice(0, 6).map(r => `
+        <div class="alert-item">
+          <strong>${escapeHtml(r[1] || 'Alerta')} — ${escapeHtml(r[0] || '')}</strong>
+          <span>${escapeHtml(r[2] || '')}</span>
+        </div>
+      `).join('')
+    : '<p class="muted">Nenhum alerta urgente no momento.</p>';
+
+  const lastMatchesHtml = buildMiniMatchesHtml([...encerrados].slice(-5).reverse());
+
+  el('coach-summary-panel').innerHTML = `
+    ${kpisHtml}
+    <div class="summary-grid">
+      <div class="card">
+        <h2>Últimos 5 Jogos</h2>
+        <div class="table-wrap">${lastMatchesHtml}</div>
+      </div>
+      <div class="card">
+        <h2>Alertas Urgentes (CAIXA)</h2>
+        <div class="alert-list">${alertsHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
+function buildMiniMatchesHtml(rows) {
+  if (!rows.length) return '<p class="muted">Sem jogos encerrados.</p>';
+  return `
+    <table>
+      <thead><tr><th>Data</th><th>Adversário</th><th>Placar</th><th>Res.</th><th>Público</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td>${escapeHtml(formatDateBR(r['Data']))}</td>
+            <td>${escapeHtml(r['Adversário'] || '')}</td>
+            <td><strong>${escapeHtml(r['GF'] ?? '')} × ${escapeHtml(r['GC'] ?? '')}</strong></td>
+            <td>${formatBadge(r['V / E / D'] || '')}</td>
+            <td>${r['Pagantes'] ? Number(r['Pagantes']).toLocaleString('pt-BR') : '—'}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+/* =========================================================
+ * RENDERIZAÇÃO INTELIGENTE DE TABELAS
  * ========================================================= */
 function renderObjectTable(containerId, rows, columns) {
   const target = el(containerId);
-  if (!rows || rows.length === 0) {
-    target.innerHTML = '<p class="muted">Nenhum registro encontrado.</p>';
+  if (!rows || !rows.length) {
+    target.innerHTML = '<p class="muted" style="padding:1rem;">Nenhum registro encontrado.</p>';
     return;
   }
 
   const head = columns.map(([, label]) => `<th>${escapeHtml(label)}</th>`).join('');
   const body = rows.map(row => `
     <tr>
-      ${columns.map(([key]) => `<td>${escapeHtml(row[key] ?? '')}</td>`).join('')}
+      ${columns.map(([key]) => {
+        if (key === 'placar') return `<td><strong>${escapeHtml(row.gf ?? 0)} × ${escapeHtml(row.gc ?? 0)}</strong></td>`;
+        if (key === 'data') return `<td>${escapeHtml(formatDateBR(row[key]))}</td>`;
+        if (key === 'resultado' || key === 'situacao') return `<td>${formatBadge(row[key])}</td>`;
+        if (key === 'pagantes') return `<td>${row[key] ? Number(row[key]).toLocaleString('pt-BR') : '—'}</td>`;
+        if (key === 'nota_media') return `<td>${Number(row[key] || 0).toFixed(2)}</td>`;
+        if (key === 'relato') return `<td class="wrap-cell">${escapeHtml(row[key] ?? '')}</td>`;
+        return `<td>${escapeHtml(row[key] ?? '')}</td>`;
+      }).join('')}
     </tr>
   `).join('');
 
   target.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-function renderRawTable(containerId, rows, query = '') {
+function renderCleanRawTable(containerId, rawRows, query = '') {
   const target = el(containerId);
-  if (!rows || rows.length === 0) {
-    target.innerHTML = '<p class="muted">Aba vazia ou sem dados.</p>';
-    return;
+  if (!rawRows || !rawRows.length) {
+    target.innerHTML = '<p class="muted" style="padding:1rem;">Aba vazia ou sem dados.</p>';
+    return 0;
+  }
+
+  // Remove colunas 100% vazias para limpar o visual sem perder nenhum dado real
+  const maxCols = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
+  const activeCols = [];
+  for (let c = 0; c < maxCols; c++) {
+    if (rawRows.some(r => r[c] !== '' && r[c] !== null && r[c] !== undefined)) activeCols.push(c);
   }
 
   const q = query.trim().toLowerCase();
   const filtered = q
-    ? rows.filter((row, idx) => idx === 0 || row.some(cell => String(cell ?? '').toLowerCase().includes(q)))
-    : rows;
+    ? rawRows.filter((row, idx) => idx === 0 || activeCols.some(c => String(row[c] ?? '').toLowerCase().includes(q)))
+    : rawRows;
 
-  const maxCols = filtered.reduce((m, r) => Math.max(m, r.length), 0);
   const body = filtered.map((row, rIdx) => {
-    const cells = [];
-    for (let c = 0; c < maxCols; c++) {
-      const tag = rIdx === 0 ? 'th' : 'td';
-      cells.push(`<${tag}>${escapeHtml(row[c] ?? '')}</${tag}>`);
-    }
+    const cells = activeCols.map(c => {
+      const val = row[c] ?? '';
+      if (rIdx === 0) return `<th>${escapeHtml(cleanHeader(val))}</th>`;
+      const isLong = String(val).length > 55;
+      return `<td class="${isLong ? 'wrap-cell' : ''}">${formatCellSmart(val)}</td>`;
+    });
     return `<tr>${cells.join('')}</tr>`;
   }).join('');
 
   target.innerHTML = `<table><tbody>${body}</tbody></table>`;
+  return Math.max(0, filtered.length - 1);
+}
+
+function parseTable(rawRows, headerIdx = 0) {
+  if (!rawRows || rawRows.length <= headerIdx) return [];
+  const headers = rawRows[headerIdx].map(h => String(h || '').trim());
+  return rawRows.slice(headerIdx + 1).map(row => {
+    const obj = {};
+    headers.forEach((h, i) => { if (h) obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+function formatCellSmart(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) return escapeHtml(formatDateBR(val));
+  const s = String(val).trim();
+  if (['V', 'E', 'D', 'Apto', 'Lesionado', 'Suspenso', 'Renovar', 'Vencido', 'OK', 'Vigente'].includes(s) || s.includes('Urgente')) {
+    return formatBadge(s);
+  }
+  return escapeHtml(s);
+}
+
+function formatBadge(val) {
+  const s = String(val ?? '').trim();
+  if (!s) return '';
+  let cls = 'pill-info';
+  if (['V', 'Apto', 'OK', 'Vigente', 'Em dia'].includes(s)) cls = 'pill-win';
+  else if (['E', 'Dúvida', 'A vencer'].includes(s)) cls = 'pill-draw';
+  else if (['D', 'Lesionado', 'Suspenso', 'Vencido'].includes(s) || s.includes('Urgente')) cls = 'pill-loss';
+  else if (['Renovar'].includes(s) || s.includes('Alta')) cls = 'pill-warn';
+  return `<span class="pill ${cls}">${escapeHtml(s)}</span>`;
+}
+
+function cleanHeader(val) {
+  const s = String(val ?? '').trim();
+  return s.includes('/') ? s.split('/').pop().trim() : s;
+}
+
+function formatDateBR(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return iso || '';
+  const [y, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function formatBRL(num) {
+  return Number(num || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+
+function toNum(v) {
+  if (typeof v === 'number') return v;
+  const n = Number(String(v || '').replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
+  return isNaN(n) ? 0 : n;
 }
 
 function formatTime(iso) {
   if (!iso) return '--:--';
   const d = new Date(iso);
-  if (isNaN(d)) return '--:--';
-  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return isNaN(d) ? '--:--' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
 function escapeHtml(val) {
