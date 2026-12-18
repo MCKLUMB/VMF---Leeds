@@ -1215,3 +1215,223 @@ tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
   color: #22c55e;
 }
 
+/* =========================================================
+ * VITRINE PÚBLICA — ESTILO FIFA / EA FC (SELETOR + CAMPO)
+ * ========================================================= */
+.ea-showcase {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+@media (max-width: 900px) {
+  .ea-showcase { grid-template-columns: 1fr; }
+}
+
+.ea-team-card {
+  background: linear-gradient(180deg, #1b2232 0%, #101521 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ea-team-body {
+  background: #ebe4d1;
+  color: #161d2b;
+  padding: 1.2rem 1rem 1rem;
+  text-align: center;
+  flex: 1;
+}
+.ea-team-name {
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.7rem;
+}
+.ea-crest-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.65rem;
+}
+.ea-crest-img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.25));
+}
+.ea-stars {
+  color: #eab308;
+  font-size: 1.35rem;
+  letter-spacing: 2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  margin-bottom: 0.65rem;
+}
+.ea-sectors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  border-top: 1px solid rgba(22, 29, 43, 0.14);
+  padding-top: 0.6rem;
+}
+.ea-sector-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #475569;
+  letter-spacing: 0.06em;
+}
+.ea-sector-val {
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #0f172a;
+}
+
+.ea-comp-bar {
+  background: #0f1420;
+  padding: 0.75rem 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+.ea-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ea-arrow-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ea-comp-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ea-comp-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.ea-comp-name {
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ea-comp-status {
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.45rem 0.75rem;
+  background: #111827;
+  border-top: 1px solid var(--border);
+}
+.ea-comp-status.active { color: #4ade80; }
+.ea-comp-status.out { color: #f87171; }
+
+/* Campo tático (11 titulares clicáveis) */
+.ea-pitch-card {
+  background: linear-gradient(180deg, #1b2434 0%, #111827 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+.ea-pitch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+.ea-pitch-title {
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ea-pitch-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ea-pitch {
+  position: relative;
+  min-height: 360px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.06) 0 44px, transparent 45px),
+    linear-gradient(180deg, #1b4332 0%, #143627 50%, #102a1f 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1rem 0.6rem;
+  overflow: hidden;
+}
+.ea-pitch-row {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 0.35rem;
+  position: relative;
+  z-index: 2;
+}
+.ea-node {
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: 8px;
+  transition: transform 0.15s ease, background 0.15s ease;
+  min-width: 78px;
+}
+.ea-node:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.12);
+}
+.ea-node-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 0.14rem 0.48rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.ea-node-chip.gk {
+  background: #eab308;
+  color: #0f172a;
+  border-color: #fde047;
+}
+.ea-node-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
