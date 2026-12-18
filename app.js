@@ -707,7 +707,7 @@ function renderCoachTab(tabKey, query = '') {
  * ========================================================= */
 function renderCoachExecutiveSummary() {
   const d = state.coachData || {};
-  const jogos = parseTable(d.jogos, 0);
+  const jogos = parseTable(d.jogos, -1);
   const encerrados = jogos.filter(j => String(j['Situação']).toLowerCase() === 'encerrado');
   const v = encerrados.filter(j => j['V / E / D'] === 'V').length;
   const e = encerrados.filter(j => j['V / E / D'] === 'E').length;
@@ -1405,26 +1405,30 @@ function renderCleanRawTable(containerId, rawRows, query = '') {
   return Math.max(0, filtered.length - 1);
 }
 
-function parseTable(rawRows, headerIdx = 0) {
-  if (!rawRows || rawRows.length <= headerIdx) return [];
-  const headers = rawRows[headerIdx].map(h => String(h || '').trim());
-  return rawRows.slice(headerIdx + 1).map(row => {
-    const obj = {};
-    headers.forEach((h, i) => { if (h) obj[h] = row[i]; });
-    return obj;
-  });
-}
+function parseTable(rawRows, headerIdx = -1) {
+  if (!rawRows || !rawRows.length) return [];
 
-function formatCellSmart(val) {
-  if (val === '' || val === null || val === undefined) return '';
-  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) return escapeHtml(formatDateBR(val));
-  const s = String(val).trim();
-  if (['V', 'E', 'D', 'Apto', 'Lesionado', 'Suspenso', 'Renovar', 'Vencido', 'OK', 'Vigente'].includes(s) || s.includes('Urgente')) {
-    return formatBadge(s);
+  let hIdx = headerIdx;
+  if (hIdx < 0) {
+    hIdx = rawRows.findIndex(r => {
+      if (!Array.isArray(r)) return false;
+      const joined = r.map(c => String(c || '').trim().toLowerCase()).join('|');
+      return (joined.includes('adversário') || joined.includes('adversario')) &&
+             (joined.includes('situação') || joined.includes('situacao') || joined.includes('competição'));
+    });
+    if (hIdx < 0) hIdx = 0;
   }
-  return escapeHtml(s);
-}
 
+  if (rawRows.length <= hIdx) return [];
+  const headers = rawRows[hIdx].map(h => String(h || '').trim());
+  return rawRows.slice(hIdx + 1)
+    .filter(row => Array.isArray(row) && row.some(c => c !== '' && c !== null && c !== undefined))
+    .map(row => {
+      const obj = {};
+      headers.forEach((h, i) => { if (h) obj[h] = row[i]; });
+      return obj;
+    });
+}
 function formatBadge(val) {
   const s = String(val ?? '').trim();
   if (!s) return '';
