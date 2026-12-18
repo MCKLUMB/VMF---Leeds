@@ -137,7 +137,6 @@ function bindEvents() {
   el('search-pub-jogos')?.addEventListener('input', (e) => renderPublicJogos(e.target.value));
   el('search-coach-table')?.addEventListener('input', (e) => renderCoachTab(state.activeCoachTab, e.target.value));
 
-  // Tecla ESC fecha qualquer modal aberto
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     ['login-modal', 'player-modal', 'pub-player-modal', 'match-modal', 'profile-modal'].forEach(id => {
@@ -723,12 +722,32 @@ function openMatchModal(match) {
   if (el('mm-venue')) el('mm-venue').textContent = match.mando || '';
   if (el('mm-badge')) el('mm-badge').innerHTML = formatBadge(match.resultado);
 
-  const scorers = extractLeedsScorers(match);
+  const parseList = (raw) => String(raw || '').split(/[;\n,]+/).map(s => s.trim()).filter(Boolean);
+  const golsLeeds = parseList(match.gols_leeds);
+  const assLeeds = parseList(match.assistencias_leeds);
+  const golsAdv = parseList(match.gols_adversario);
+  const assAdv = parseList(match.assistencias_adversario);
+  const fallbackLeeds = !golsLeeds.length ? extractLeedsScorers(match) : [];
+
   const sec = el('mm-scorers-section');
   const list = el('mm-scorers-list');
   if (sec && list) {
-    if (scorers.length > 0 && Number(match.gf) > 0) {
-      list.innerHTML = scorers.map(s => `<li>⚽ ${escapeHtml(s)}</li>`).join('');
+    const blocks = [];
+    if (golsLeeds.length || fallbackLeeds.length) {
+      blocks.push(`<li><strong>⚽ Gols Leeds:</strong> ${escapeHtml((golsLeeds.length ? golsLeeds : fallbackLeeds).join(' · '))}</li>`);
+    }
+    if (assLeeds.length) {
+      blocks.push(`<li><strong>🎯 Assistências Leeds:</strong> ${escapeHtml(assLeeds.join(' · '))}</li>`);
+    }
+    if (golsAdv.length) {
+      blocks.push(`<li><strong>⚽ Gols ${escapeHtml(match.adversario || 'Adversário')}:</strong> ${escapeHtml(golsAdv.join(' · '))}</li>`);
+    }
+    if (assAdv.length) {
+      blocks.push(`<li><strong>🎯 Assistências ${escapeHtml(match.adversario || 'Adversário')}:</strong> ${escapeHtml(assAdv.join(' · '))}</li>`);
+    }
+
+    if (blocks.length) {
+      list.innerHTML = blocks.join('');
       sec.classList.remove('hidden');
     } else {
       list.innerHTML = '';
@@ -935,14 +954,12 @@ function renderCoachCompeticoes(rawRows, query = '') {
 
   const q = query.trim().toLowerCase();
 
-  // Procura cada competição nas linhas da aba Competições
   const findCompRow = (name) => {
     const target = name.toLowerCase();
     for (let i = 0; i < rawRows.length; i++) {
       const r = rawRows[i];
       if (!Array.isArray(r)) continue;
       const first = String(r[0] || '').trim().toLowerCase();
-      // Pula cabeçalhos como "Premier League (Pontos Corridos)"
       if (first === target) return r;
     }
     return null;
@@ -956,11 +973,11 @@ function renderCoachCompeticoes(rawRows, query = '') {
       const v = row ? Math.round(toNum(row[2])) : 0;
       const e = row ? Math.round(toNum(row[3])) : 0;
       const d = row ? Math.round(toNum(row[4])) : 0;
-      const col5 = row ? row[5] : 0; // Pontos (liga) ou Pênaltis Disputados (copas)
-      const col6 = row ? row[6] : 0; // Aproveitamento % (liga) ou GF (copas)
-      const col7 = row ? row[7] : 0; // GF (liga) ou GC (copas)
-      const col8 = row ? row[8] : 0; // GC (liga) ou Saldo (copas)
-      const col9 = row ? row[9] : (comp.isLeague ? 0 : '-'); // Saldo (liga) ou Última Fase (copas)
+      const col5 = row ? row[5] : 0;
+      const col6 = row ? row[6] : 0;
+      const col7 = row ? row[7] : 0;
+      const col8 = row ? row[8] : 0;
+      const col9 = row ? row[9] : (comp.isLeague ? 0 : '-');
 
       const stats = comp.isLeague
         ? [
