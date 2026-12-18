@@ -381,6 +381,14 @@ function renderCoachTab(tabKey, query = '') {
     return;
   }
 
+  if (tabKey === 'estrelas') {
+    summary.classList.remove('hidden');
+    tableCard.classList.add('hidden');
+    renderCoachEstrelas(state.coachData?.estrelas || []);
+    return;
+  }
+
+  
   summary.classList.add('hidden');
   tableCard.classList.remove('hidden');
 
@@ -758,3 +766,134 @@ function escapeHtml(val) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+/* =========================================================
+ * ABA ESTRELAS — CARD SIMPLIFICADO + SETA DINÂMICA (▲ / ▼)
+ * ========================================================= */
+function renderCoachEstrelas(rawRows) {
+  const clubName = state.coachClub || state.publicData?.meta?.clube || 'Leeds United';
+  const findSector = (prefix) => {
+    const row = (rawRows || []).find(r =>
+      String(r?.[0] ?? '').trim().toUpperCase().startsWith(prefix)
+    );
+    if (!row) return { avg: 0, starsText: '' };
+    return {
+      avg: parseFloat(String(row[1] ?? '0').replace(',', '.')) || 0,
+      starsText: String(row[2] ?? '')
+    };
+  };
+
+  const ata = findSector('ATAQUE');
+  const med = findSector('MEIO');
+  const def = findSector('DEFESA');
+  const ger = findSector('GERAL');
+
+  const curr = {
+    ata: Number(ata.avg.toFixed(2)),
+    med: Number(med.avg.toFixed(2)),
+    def: Number(def.avg.toFixed(2)),
+    ger: Number(ger.avg.toFixed(2))
+  };
+
+  // Compara com o último snapshot salvo e mantém a seta visível
+  const storageKey = `vmc_stars_hist_${clubName.toLowerCase().replace(/\s+/g, '_')}`;
+  let hist = { values: null, trends: { ata: 0, med: 0, def: 0, ger: 0 } };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (saved && saved.values) hist = saved;
+  } catch {}
+
+  if (hist.values) {
+    ['ata', 'med', 'def', 'ger'].forEach(k => {
+      const diff = Number((curr[k] - (hist.values[k] ?? curr[k])).toFixed(2));
+      if (diff !== 0) hist.trends[k] = diff;
+    });
+  }
+  hist.values = curr;
+  try { localStorage.setItem(storageKey, JSON.stringify(hist)); } catch {}
+
+  // Estrelas numéricas vindas do texto "(4,5)" ou calculadas
+  const starMatch = ger.starsText.match(/\(([\d,.]+)\)/);
+  const starScore = starMatch ? parseFloat(starMatch[1].replace(',', '.')) : ovrToStars(curr.ger);
+  const fullStars = Math.floor(starScore);
+  const hasHalf = starScore - fullStars >= 0.25 && starScore - fullStars < 0.75;
+  const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
+  const starsHtml =
+    '★'.repeat(fullStars) +
+    (hasHalf ? '<span class="star-half">★</span>' : '') +
+    '<span class="star-empty">★</span>'.repeat(emptyStars);
+
+  const logoSrc = getLogoForClub(clubName);
+  const initials = clubName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const crestHtml = logoSrc
+    ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(clubName)}" class="stars-crest"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+       <div class="stars-crest-fallback" style="display:none;">${escapeHtml(initials)}</div>`
+    : `<div class="stars-crest-fallback">${escapeHtml(initials)}</div>`;
+
+  const sectorHtml = (label, key) => {
+    const val = Math.round(curr[key]);
+    const diff = hist.trends[key] || 0;
+    const arrow = diff > 0
+      ? '<span class="trend-up" title="Subiu">▲</span>'
+      : diff < 0
+      ? '<span class="trend-down" title="Baixou">▼</span>'
+      : '';
+    const diffLine = diff > 0
+      ? `<span class="trend-diff up">+${diff.toFixed(1)}</span>`
+      : diff < 0
+      ? `<span class="trend-diff down">${diff.toFixed(1)}</span>`
+      : '';
+    return `
+      <div class="sector-box">
+        <div class="sector-lbl">${label}</div>
+        <div class="sector-val-row">
+          <span class="sector-num">${val}</span>
+          ${arrow}
+        </div>
+        ${diffLine}
+      </div>
+    `;
+  };
+
+  const gDiff = hist.trends.ger || 0;
+  const gArrow = gDiff > 0
+    ? '<span class="trend-up">▲</span>'
+    : gDiff < 0
+    ? '<span class="trend-down">▼</span>'
+    : '';
+
+  el('coach-summary-panel').innerHTML = `
+    <div class="stars-wrap">
+      <div class="stars-card">
+        <div class="stars-club-name">${escapeHtml(clubName)}</div>
+        ${crestHtml}
+        <div class="stars-rating-row" aria-label="${starScore} estrelas">${starsHtml}</div>
+        <div class="stars-general-line">
+          Geral: <strong>${Math.round(curr.ger)}</strong> ${gArrow} (${starScore.toFixed(1).replace('.', ',')}★)
+        </div>
+        <div class="stars-sectors">
+          ${sectorHtml('ATA', 'ata')}
+          ${sectorHtml('MED', 'med')}
+          ${sectorHtml('DEF', 'def')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function ovrToStars(ovr) {
+  if (ovr >= 83) return 5;
+  if (ovr >= 79) return 4.5;
+  if (ovr >= 75) return 4;
+  if (ovr >= 72) return 3.5;
+  if (ovr >= 69) return 3;
+  if (ovr >= 66) return 2.5;
+  if (ovr >= 63) return 2;
+  if (ovr >= 60) return 1.5;
+  if (ovr >= 55) return 1;
+  return 0.5;
+}
+
+
+
