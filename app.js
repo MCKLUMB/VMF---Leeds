@@ -10,7 +10,27 @@ const CLUB_LOGOS = {
 const PUBLIC_COMPS = [
   { key: 'Premier League', label: 'Premier League', type: 'Pontos Corridos', logo: 'premier-league.png', isLeague: true },
   { key: 'Carabao Cup', label: 'Carabao Cup', type: 'Mata-Mata', logo: 'carabao-cup.png', isLeague: false },
-  { key: 'FA Cup', label: 'FA Cup', type: 'Mata-Mata', logo: 'fa-cup.png', isLeague: false }
+  { key: 'FA Cup', label: 'FA Cup', type: 'Mata-Mata', logo: 'fa-cup.png', isLeague: false },
+  { key: 'FA Community Shield', label: 'Community Shield', type: 'Supercopa', logo: 'community-shield.png', isLeague: false },
+  { key: 'Champions League', label: 'Champions League', type: 'Europeia', logo: 'champions-league.png', isLeague: false },
+  { key: 'Europa League', label: 'Europa League', type: 'Europeia', logo: 'europa-league.png', isLeague: false },
+  { key: 'Conference League', label: 'Conference League', type: 'Europeia', logo: 'conference-league.png', isLeague: false },
+  { key: 'UEFA Super Cup', label: 'UEFA Super Cup', type: 'Supercopa', logo: 'uefa-super-cup.png', isLeague: false },
+  { key: 'Intercontinental', label: 'Intercontinental', type: 'Mundial', logo: 'intercontinental.png', isLeague: false },
+  { key: 'Mundial de Clubes', label: 'Mundial de Clubes', type: 'Mundial', logo: 'mundial-clubes.png', isLeague: false }
+];
+
+const TROPHY_COMPETITIONS = [
+  { key: 'premier league', label: 'Premier League', img: 'trofeu-premier-league.png', isLeague: true },
+  { key: 'fa cup', label: 'FA Cup', img: 'trofeu-fa-cup.png', isLeague: false },
+  { key: 'carabao cup', label: 'Carabao Cup', img: 'trofeu-carabao-cup.png', isLeague: false },
+  { key: 'community shield', label: 'FA Community Shield', img: 'trofeu-community-shield.png', isLeague: false },
+  { key: 'champions league', label: 'Champions League', img: 'trofeu-champions-league.png', isLeague: false },
+  { key: 'europa league', label: 'Europa League', img: 'trofeu-europa-league.png', isLeague: false },
+  { key: 'conference league', label: 'Conference League', img: 'trofeu-conference-league.png', isLeague: false },
+  { key: 'super cup', label: 'UEFA Super Cup', img: 'trofeu-uefa-super-cup.png', isLeague: false },
+  { key: 'intercontinental', label: 'Intercontinental de Clubes', img: 'trofeu-intercontinental.png', isLeague: false },
+  { key: 'mundial de clubes', label: 'Mundial de Clubes', img: 'trofeu-mundial-clubes.png', isLeague: false }
 ];
 
 const COACH_GROUPS = [
@@ -62,9 +82,11 @@ const MARCO_TITLES = [
   { match: '25ª vitória', title: 'Comandante' },
   { match: '50ª vitória', title: 'Mestre Tático' },
   { match: '100ª vitória', title: 'Lenda da Casamata' },
+  { match: '250ª vitória', title: 'Imortal' },
   { match: '50º jogo', title: 'Veterano' },
   { match: '100º jogo', title: 'Centurião' },
   { match: '200º jogo', title: 'Ícone do Clube' },
+  { match: '250º jogo', title: 'Lenda Eterna' },
   { match: '50º gol', title: 'Ataque Letal' },
   { match: '100º gol', title: 'Máquina de Gols' },
   { match: '250º gol', title: 'Imparável' },
@@ -411,7 +433,14 @@ function renderPublicElenco(query = '') {
 function normalizeCompName(raw) {
   const s = String(raw || '').trim().toLowerCase();
   if (s.includes('carabao') || s.includes('efl')) return 'Carabao Cup';
+  if (s.includes('community')) return 'FA Community Shield';
   if (s.includes('fa cup') || s === 'fa') return 'FA Cup';
+  if (s.includes('champions')) return 'Champions League';
+  if (s.includes('europa')) return 'Europa League';
+  if (s.includes('conference')) return 'Conference League';
+  if (s.includes('super cup') || s.includes('supercopa')) return 'UEFA Super Cup';
+  if (s.includes('intercontinental')) return 'Intercontinental';
+  if (s.includes('mundial')) return 'Mundial de Clubes';
   return 'Premier League';
 }
 
@@ -658,7 +687,7 @@ function renderPublicJogos(query = '') {
           const penHtml = hasPen ? `<span class="ko-pen">(${escapeHtml(j.pen_pro)} × ${escapeHtml(j.pen_contra)})</span>` : '';
           const badgeTxt = compObj.isLeague
             ? (j.rodada ? `Rodada ${j.rodada}` : 'Premier League')
-            : (j.fase || 'Mata-Mata');
+            : (j.fase || compObj.type || 'Mata-Mata');
           const venue = String(j.mando || '').toLowerCase() === 'casa' ? 'Elland Road' : 'Fora de casa';
           const resCls = j.resultado === 'V' ? 'res-v' : j.resultado === 'D' ? 'res-d' : j.resultado === 'E' ? 'res-e' : '';
           return `
@@ -740,7 +769,7 @@ function openMatchModal(match) {
   const golsLeeds = autoGolsLeeds.length ? autoGolsLeeds : (parseList(match.gols_leeds).length ? parseList(match.gols_leeds) : extractLeedsScorers(match));
   const assLeeds  = autoAssLeeds.length ? autoAssLeeds : parseList(match.assistencias_leeds);
 
-  // Adversário continua vindo direto da aba JOGOS
+  // Adversário vem direto da aba JOGOS
   const golsAdv = parseList(match.gols_adversario);
   const assAdv  = parseList(match.assistencias_adversario);
 
@@ -771,6 +800,7 @@ function openMatchModal(match) {
   }
   el('match-modal').classList.remove('hidden');
 }
+
 /* =========================================================
  * AUTENTICAÇÃO E ÁREA DO TREINADOR
  * ========================================================= */
@@ -928,7 +958,7 @@ function renderCoachTab(tabKey, query = '') {
     summary?.classList.add('hidden');
     tableCard?.classList.remove('hidden');
     renderMilestonesTab('coach-table-container', state.coachData, state.publicData);
-    if (el('coach-tab-count')) el('coach-tab-count').textContent = 'Marcos e conquistas da carreira';
+    if (el('coach-tab-count')) el('coach-tab-count').textContent = 'Troféus e marcos da carreira';
     return;
   }
 
@@ -983,6 +1013,8 @@ function renderCoachCompeticoes(rawRows, query = '') {
     .filter(c => !q || c.label.toLowerCase().includes(q) || c.type.toLowerCase().includes(q))
     .map(comp => {
       const row = findCompRow(comp.key);
+      if (!row && !['Premier League', 'Carabao Cup', 'FA Cup'].includes(comp.key)) return '';
+
       const j = row ? Math.round(toNum(row[1])) : 0;
       const v = row ? Math.round(toNum(row[2])) : 0;
       const e = row ? Math.round(toNum(row[3])) : 0;
@@ -1610,34 +1642,186 @@ function ovrToStars(ovr) {
 }
 
 /* =========================================================
- * ABA MARCOS & CONQUISTAS
+ * GALERIA DE TROFÉUS & MARCOS (SEPARADOS)
  * ========================================================= */
-function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all') {
+function extractTrophyHistory(dCoach, dPub) {
+  const trofeusRaw = (dCoach?.trofeus?.length ? dCoach.trofeus : dPub?.trofeus) || [];
+  const tempRaw = dCoach?.temporadas || [];
+  const jogos = dPub?.jogos || [];
+
+  const stats = {};
+  TROPHY_COMPETITIONS.forEach(c => {
+    stats[c.key] = {
+      participacoes: 0,
+      titulos: [],
+      vices: [],
+      terceiros: [],
+      classificou: false
+    };
+  });
+
+  const activeComps = new Set(
+    jogos.map(j => String(j?.competicao || '').toLowerCase()).filter(Boolean)
+  );
+  const currentSeason = dPub?.meta?.temporada || dCoach?.meta?.temporada || '2026/2027';
+  TROPHY_COMPETITIONS.forEach(c => {
+    if ([...activeComps].some(name => name.includes(c.key))) {
+      stats[c.key].participacoes = 1;
+      stats[c.key].classificou = true;
+    }
+  });
+
+  trofeusRaw.forEach(row => {
+    if (!Array.isArray(row)) return;
+    const joined = row.map(c => String(c || '').trim()).join(' | ').toLowerCase();
+    const seasonMatch = joined.match(/\b(20\d{2}\s*\/\s*20\d{2}|20\d{2})\b/);
+    const season = seasonMatch ? seasonMatch[1].replace(/\s+/g, '') : currentSeason;
+
+    TROPHY_COMPETITIONS.forEach(c => {
+      if (!joined.includes(c.key)) return;
+      const st = stats[c.key];
+      if (joined.includes('campeão') || joined.includes('campeao') || joined.includes('título') || joined.includes('titulo') || joined.includes('1º')) {
+        if (!st.titulos.includes(season)) st.titulos.push(season);
+        st.participacoes = Math.max(st.participacoes, st.titulos.length + st.vices.length + st.terceiros.length);
+        st.classificou = true;
+      } else if (joined.includes('vice') || joined.includes('2º') || joined.includes('segundo')) {
+        if (!st.vices.includes(season)) st.vices.push(season);
+        st.participacoes = Math.max(st.participacoes, st.titulos.length + st.vices.length + st.terceiros.length);
+        st.classificou = true;
+      } else if (c.isLeague && (joined.includes('3º') || joined.includes('terceiro'))) {
+        if (!st.terceiros.includes(season)) st.terceiros.push(season);
+        st.participacoes = Math.max(st.participacoes, st.titulos.length + st.vices.length + st.terceiros.length);
+        st.classificou = true;
+      } else if (joined.includes('classific') || joined.includes('particip')) {
+        st.classificou = true;
+        st.participacoes = Math.max(st.participacoes, 1);
+      }
+    });
+  });
+
+  if (tempRaw.length > 1) {
+    const tempText = tempRaw.slice(1).map(r => (r || []).join(' ').toLowerCase());
+    TROPHY_COMPETITIONS.forEach(c => {
+      const hits = tempText.filter(t => t.includes(c.key)).length;
+      if (hits > stats[c.key].participacoes) {
+        stats[c.key].participacoes = hits;
+        stats[c.key].classificou = true;
+      }
+    });
+  }
+
+  return stats;
+}
+
+function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all', subTab = 'trofeus') {
   const target = el(containerId);
   if (!target) return;
+
+  const trophyStats = extractTrophyHistory(dCoach, dPub);
+  const totalTitles = Object.values(trophyStats).reduce((s, x) => s + x.titulos.length, 0);
+  const totalVices = Object.values(trophyStats).reduce((s, x) => s + x.vices.length, 0);
+  const totalPodiumsPL = trophyStats['premier league'].titulos.length + trophyStats['premier league'].vices.length + trophyStats['premier league'].terceiros.length;
 
   const jogos = (dPub?.jogos || []).filter(j => String(j?.situacao || '').toLowerCase() === 'encerrado');
   const totalJ = jogos.length;
   const totalV = jogos.filter(j => j.resultado === 'V').length;
   const totalG = jogos.reduce((s, j) => s + (Number(j.gf) || 0), 0);
   const lv = dCoach?.metas?.length ? getLevelInfo(dCoach) : calcLevelFromPublic(dPub);
+
   let maxWinStreak = 0, curW = 0, maxInv = 0, curI = 0;
   jogos.forEach(j => {
     if (j.resultado === 'V') { curW++; maxWinStreak = Math.max(maxWinStreak, curW); } else curW = 0;
     if (j.resultado !== 'D') { curI++; maxInv = Math.max(maxInv, curI); } else curI = 0;
   });
 
+  const fmtSeasons = (arr) => arr.length ? arr.join(', ') : '—';
+  const trophiesHtml = `
+    <div class="trophy-summary-strip">
+      <div class="trophy-sum-pill gold">🏆 <strong>${totalTitles}</strong> Título(s)</div>
+      <div class="trophy-sum-pill silver">🥈 <strong>${totalVices}</strong> Vice(s)</div>
+      <div class="trophy-sum-pill bronze">🥉 <strong>${trophyStats['premier league'].terceiros.length}</strong> 3º lugar (PL)</div>
+    </div>
+    <div class="trophy-grid">
+      ${TROPHY_COMPETITIONS.map(c => {
+        const st = trophyStats[c.key];
+        const hasTitle = st.titulos.length > 0;
+        return `
+          <article class="trophy-card ${hasTitle ? 'won' : ''}">
+            <div class="trophy-img-wrap">
+              <img src="${escapeHtml(c.img)}" alt="${escapeHtml(c.label)}" class="trophy-img"
+                   onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+              <div class="trophy-img-fallback" style="display:none;">🏆</div>
+            </div>
+            <h3 class="trophy-name">${escapeHtml(c.label)}</h3>
+            <div class="trophy-stats-list">
+              <div class="trophy-stat-row">
+                <span>Participações</span>
+                <strong>${st.participacoes}</strong>
+              </div>
+              <div class="trophy-stat-row gold">
+                <span>Títulos</span>
+                <strong>${st.titulos.length}</strong>
+              </div>
+              <div class="trophy-season-line">Temp.: ${escapeHtml(fmtSeasons(st.titulos))}</div>
+              <div class="trophy-stat-row silver">
+                <span>Vices</span>
+                <strong>${st.vices.length}</strong>
+              </div>
+              <div class="trophy-season-line">Temp.: ${escapeHtml(fmtSeasons(st.vices))}</div>
+              ${c.isLeague ? `
+                <div class="trophy-stat-row bronze">
+                  <span>3º Lugar</span>
+                  <strong>${st.terceiros.length}</strong>
+                </div>
+                <div class="trophy-season-line">Temp.: ${escapeHtml(fmtSeasons(st.terceiros))}</div>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  const cupTitles = trophyStats['fa cup'].titulos.length + trophyStats['carabao cup'].titulos.length + trophyStats['community shield'].titulos.length;
+  const euroTitles = trophyStats['champions league'].titulos.length + trophyStats['europa league'].titulos.length + trophyStats['conference league'].titulos.length + trophyStats['super cup'].titulos.length;
+  const worldTitles = trophyStats['intercontinental'].titulos.length + trophyStats['mundial de clubes'].titulos.length;
+
   const defs = [
-    { icon: '⚽', title: 'Primeiro Jogo', desc: 'Estreie no comando do Leeds United', reward: 'Título Estreante', cur: totalJ, goal: 1, unit: 'jogo' },
-    { icon: '🏆', title: 'Primeira Vitória', desc: 'Vença sua primeira partida oficial', reward: 'Título Vencedor', cur: totalV, goal: 1, unit: 'vitória' },
-    { icon: '🎖️', title: 'Mente Tática', desc: 'Conquiste 10 vitórias na carreira', reward: 'Título Estrategista', cur: totalV, goal: 10, unit: 'vitórias' },
-    { icon: '🔥', title: 'Embalado', desc: 'Engate 5 vitórias seguidas', reward: 'Título Embalado', cur: maxWinStreak, goal: 5, unit: 'seguidas' },
-    { icon: '🛡️', title: 'Muralha Invicta', desc: 'Fique 10 jogos seguidos sem perder', reward: 'Título Muralha Invicta', cur: maxInv, goal: 10, unit: 'invicto' },
-    { icon: '💥', title: 'Ataque Letal', desc: 'Marque 50 gols sob seu comando', reward: 'Título Ataque Letal', cur: totalG, goal: 50, unit: 'gols' },
-    { icon: '🎯', title: 'Máquina de Gols', desc: 'Marque 100 gols na carreira', reward: 'Título Máquina de Gols', cur: totalG, goal: 100, unit: 'gols' },
-    { icon: '👑', title: 'Veterano', desc: 'Complete 50 jogos à frente do clube', reward: 'Título Veterano', cur: totalJ, goal: 50, unit: 'jogos' },
-    { icon: '⚡', title: 'Comandante', desc: 'Conquiste 25 vitórias oficiais', reward: 'Título Comandante', cur: totalV, goal: 25, unit: 'vitórias' },
-    { icon: '⭐', title: 'Lenda da Casamata', desc: 'Alcance 100 vitórias pelo clube', reward: 'Título Lenda', cur: totalV, goal: 100, unit: 'vitórias' }
+    { icon: '⚽', cat: 'Partidas', title: 'Primeiro Jogo', desc: 'Estreie no comando do Leeds United', reward: 'Título Estreante', cur: totalJ, goal: 1, unit: 'jogo' },
+    { icon: '📅', cat: 'Partidas', title: 'Veterano', desc: 'Complete 50 jogos à frente do clube', reward: 'Título Veterano', cur: totalJ, goal: 50, unit: 'jogos' },
+    { icon: '💯', cat: 'Partidas', title: 'Centurião', desc: 'Alcance 100 partidas oficiais pelo clube', reward: 'Título Centurião', cur: totalJ, goal: 100, unit: 'jogos' },
+    { icon: '🏛️', cat: 'Partidas', title: 'Ícone do Clube', desc: 'Comande o time em 200 jogos oficiais', reward: 'Título Ícone', cur: totalJ, goal: 200, unit: 'jogos' },
+    { icon: '👑', cat: 'Partidas', title: 'Lenda Eterna', desc: 'Alcance a marca histórica de 250 jogos', reward: 'Título Lenda Eterna', cur: totalJ, goal: 250, unit: 'jogos' },
+
+    { icon: '🏆', cat: 'Vitórias', title: 'Primeira Vitória', desc: 'Vença sua primeira partida oficial', reward: 'Título Vencedor', cur: totalV, goal: 1, unit: 'vitória' },
+    { icon: '🎖️', cat: 'Vitórias', title: 'Estrategista', desc: 'Conquiste 10 vitórias na carreira', reward: 'Título Estrategista', cur: totalV, goal: 10, unit: 'vitórias' },
+    { icon: '⚡', cat: 'Vitórias', title: 'Comandante', desc: 'Conquiste 25 vitórias oficiais', reward: 'Título Comandante', cur: totalV, goal: 25, unit: 'vitórias' },
+    { icon: '🧠', cat: 'Vitórias', title: 'Mestre Tático', desc: 'Alcance 50 vitórias no comando', reward: 'Título Mestre Tático', cur: totalV, goal: 50, unit: 'vitórias' },
+    { icon: '⭐', cat: 'Vitórias', title: 'Lenda da Casamata', desc: 'Alcance 100 vitórias pelo clube', reward: 'Título Lenda', cur: totalV, goal: 100, unit: 'vitórias' },
+    { icon: '🌟', cat: 'Vitórias', title: 'Imortal', desc: 'Conquiste impressionantes 250 vitórias', reward: 'Título Imortal', cur: totalV, goal: 250, unit: 'vitórias' },
+
+    { icon: '💥', cat: 'Gols', title: 'Ataque Letal', desc: 'Marque 50 gols sob seu comando', reward: 'Título Ataque Letal', cur: totalG, goal: 50, unit: 'gols' },
+    { icon: '🎯', cat: 'Gols', title: 'Máquina de Gols', desc: 'Marque 100 gols na carreira', reward: 'Título Máquina de Gols', cur: totalG, goal: 100, unit: 'gols' },
+    { icon: '🚀', cat: 'Gols', title: 'Imparável', desc: 'Alcance 250 gols marcados pelo clube', reward: 'Título Imparável', cur: totalG, goal: 250, unit: 'gols' },
+    { icon: '🔥', cat: 'Sequência', title: 'Embalado', desc: 'Engate 5 vitórias seguidas', reward: 'Título Embalado', cur: maxWinStreak, goal: 5, unit: 'seguidas' },
+    { icon: '🛡️', cat: 'Sequência', title: 'Muralha Invicta', desc: 'Fique 10 jogos seguidos sem perder', reward: 'Título Muralha Invicta', cur: maxInv, goal: 10, unit: 'invicto' },
+
+    { icon: '🥉', cat: 'Liga', title: 'No Pódio Inglês', desc: 'Termine no Top 3 da Premier League', reward: 'Badge Pódio PL', cur: totalPodiumsPL, goal: 1, unit: 'pódio' },
+    { icon: '🥈', cat: 'Liga', title: 'Potência Inglesa', desc: 'Fique 3 vezes entre os 3 primeiros da Premier League', reward: 'Badge Potência PL', cur: totalPodiumsPL, goal: 3, unit: 'pódios' },
+
+    { icon: '🟢', cat: 'Classificação', title: 'Rumo à Conference', desc: 'Classifique o clube para a Conference League', reward: 'Vaga Europeia', cur: trophyStats['conference league'].classificou ? 1 : 0, goal: 1, unit: 'vaga' },
+    { icon: '🟠', cat: 'Classificação', title: 'Noite de Europa League', desc: 'Classifique o clube para a Europa League', reward: 'Vaga Europeia', cur: trophyStats['europa league'].classificou ? 1 : 0, goal: 1, unit: 'vaga' },
+    { icon: '⭐', cat: 'Classificação', title: 'Elite da Champions', desc: 'Classifique o clube para a Champions League', reward: 'Hino na Elland Road', cur: trophyStats['champions league'].classificou ? 1 : 0, goal: 1, unit: 'vaga' },
+    { icon: '🌎', cat: 'Classificação', title: 'Vaga no Intercontinental', desc: 'Classifique-se para o Intercontinental de Clubes', reward: 'Vaga Intercontinental', cur: trophyStats['intercontinental'].classificou ? 1 : 0, goal: 1, unit: 'vaga' },
+    { icon: '🌍', cat: 'Classificação', title: 'Vaga no Mundial de Clubes', desc: 'Classifique-se para o Mundial de Clubes', reward: 'Vaga Mundial', cur: trophyStats['mundial de clubes'].classificou ? 1 : 0, goal: 1, unit: 'vaga' },
+
+    { icon: '🥇', cat: 'Títulos', title: 'Primeiro Troféu', desc: 'Levante sua primeira taça oficial pelo clube', reward: 'Título Campeão', cur: totalTitles, goal: 1, unit: 'título' },
+    { icon: '🏴', cat: 'Títulos', title: 'Rei da Inglaterra', desc: 'Conquiste o título da Premier League', reward: 'Campeão Inglês', cur: trophyStats['premier league'].titulos.length, goal: 1, unit: 'título' },
+    { icon: '🛡️', cat: 'Títulos', title: 'Supercampeão Inglês', desc: 'Conquiste a FA Community Shield', reward: 'Campeão da Supercopa', cur: trophyStats['community shield'].titulos.length, goal: 1, unit: 'título' },
+    { icon: '🏆', cat: 'Títulos', title: 'Rei das Copas', desc: 'Vença a FA Cup, Carabao Cup ou Community Shield', reward: 'Copeiro', cur: cupTitles, goal: 1, unit: 'copa' },
+    { icon: '⭐', cat: 'Títulos', title: 'Supercampeão Europeu', desc: 'Conquiste a UEFA Super Cup', reward: 'Campeão da Supercopa Europeia', cur: trophyStats['super cup'].titulos.length, goal: 1, unit: 'título' },
+    { icon: '✨', cat: 'Títulos', title: 'Glória Europeia', desc: 'Conquiste um título europeu (UCL, UEL, UECL ou Super Cup)', reward: 'Campeão Europeu', cur: euroTitles, goal: 1, unit: 'título' },
+    { icon: '🌐', cat: 'Títulos', title: 'Dono do Mundo', desc: 'Vença o Intercontinental ou o Mundial de Clubes', reward: 'Campeão Mundial', cur: worldTitles, goal: 1, unit: 'título' }
   ];
 
   const items = defs.map(m => {
@@ -1649,35 +1833,10 @@ function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all') {
   const unlockedCount = items.filter(i => i.status === 'unlocked').length;
   const shown = filter === 'all' ? items : items.filter(i => i.status === filter);
 
-  const cardsHtml = shown.map(m => {
-    const badgeTxt = m.status === 'unlocked' ? '✓ Desbloqueado' : m.status === 'progress' ? 'Em progresso' : 'Bloqueado';
-    return `
-      <div class="ms-card ${m.status}">
-        <div class="ms-card-head">
-          <div class="ms-icon-box">${m.icon}</div>
-          <div class="ms-title-wrap">
-            <div class="ms-title-row">
-              <span class="ms-title">${escapeHtml(m.title)}</span>
-              <span class="ms-badge ${m.status}">${badgeTxt}</span>
-            </div>
-            <div class="ms-desc">${escapeHtml(m.desc)}</div>
-          </div>
-        </div>
-        <div class="ms-foot-row">
-          <span class="ms-reward">🎁 ${escapeHtml(m.reward)}</span>
-          <span class="ms-prog-txt">${Math.min(m.cur, m.goal)} / ${m.goal} ${escapeHtml(m.unit)}</span>
-        </div>
-        <div class="ms-bar-track">
-          <div class="ms-bar-fill" style="width:${m.pct}%"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  target.innerHTML = `
+  const milestonesHtml = `
     <div class="milestones-topbar">
       <div class="ms-seg-tabs">
-        <span class="ms-counter-pill">🏆 Marcos ${unlockedCount}/${items.length}</span>
+        <span class="ms-counter-pill">🎖️ Marcos ${unlockedCount}/${items.length}</span>
         <span class="ms-xp-pill">XP Total: ${lv.xp.toLocaleString('pt-BR')}</span>
       </div>
       <select class="ms-filter-select" id="ms-filter-${containerId}">
@@ -1687,11 +1846,55 @@ function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all') {
         <option value="locked" ${filter === 'locked' ? 'selected' : ''}>Bloqueados</option>
       </select>
     </div>
-    <div class="ms-grid">${cardsHtml || '<p class="muted">Nenhum marco neste filtro.</p>'}</div>
+    <div class="ms-grid">
+      ${shown.map(m => {
+        const badgeTxt = m.status === 'unlocked' ? '✓ Desbloqueado' : m.status === 'progress' ? 'Em progresso' : 'Bloqueado';
+        return `
+          <div class="ms-card ${m.status}">
+            <div class="ms-card-head">
+              <div class="ms-icon-box">${m.icon}</div>
+              <div class="ms-title-wrap">
+                <div class="ms-title-row">
+                  <span class="ms-title">${escapeHtml(m.title)}</span>
+                  <span class="ms-badge ${m.status}">${badgeTxt}</span>
+                </div>
+                <span class="ms-cat-pill">${escapeHtml(m.cat)}</span>
+                <div class="ms-desc">${escapeHtml(m.desc)}</div>
+              </div>
+            </div>
+            <div class="ms-foot-row">
+              <span class="ms-reward">🎁 ${escapeHtml(m.reward)}</span>
+              <span class="ms-prog-txt">${Math.min(m.cur, m.goal)} / ${m.goal} ${escapeHtml(m.unit)}</span>
+            </div>
+            <div class="ms-bar-track">
+              <div class="ms-bar-fill" style="width:${m.pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<p class="muted">Nenhum marco neste filtro.</p>'}
+    </div>
   `;
 
+  target.innerHTML = `
+    <div class="tm-switch-bar">
+      <button type="button" class="tm-switch-btn ${subTab === 'trofeus' ? 'active' : ''}" data-subtab="trofeus">
+        🏆 Troféus <span class="tm-count">${totalTitles}</span>
+      </button>
+      <button type="button" class="tm-switch-btn ${subTab === 'marcos' ? 'active' : ''}" data-subtab="marcos">
+        🎖️ Marcos <span class="tm-count">${unlockedCount}/${items.length}</span>
+      </button>
+    </div>
+    ${subTab === 'trofeus' ? trophiesHtml : milestonesHtml}
+  `;
+
+  target.querySelectorAll('.tm-switch-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      renderMilestonesTab(containerId, dCoach, dPub, filter, btn.dataset.subtab);
+    });
+  });
+
   el(`ms-filter-${containerId}`)?.addEventListener('change', (e) => {
-    renderMilestonesTab(containerId, dCoach, dPub, e.target.value);
+    renderMilestonesTab(containerId, dCoach, dPub, e.target.value, 'marcos');
   });
 }
 
