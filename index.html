@@ -249,6 +249,48 @@
     </div>
   </div>
 
+  <!-- MODAL EDITAR PERFIL DO TREINADOR -->
+  <div id="profile-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-heading">
+    <div class="modal-card profile-modal-card">
+      <div class="modal-header">
+        <h2 id="profile-modal-heading">Editar Perfil</h2>
+        <button id="btn-close-profile" class="btn-icon" aria-label="Fechar">&times;</button>
+      </div>
+
+      <form id="profile-form">
+        <div class="profile-avatar-editor">
+          <div class="profile-avatar-preview-wrap">
+            <img id="pf-avatar-preview" class="profile-avatar-preview hidden" alt="Avatar" />
+            <div id="pf-avatar-fallback" class="profile-avatar-fallback">NS</div>
+          </div>
+          <div class="profile-avatar-actions">
+            <label for="pf-avatar-file" class="btn btn-ghost btn-sm">Escolher nova imagem</label>
+            <input type="file" id="pf-avatar-file" accept="image/*" class="hidden" />
+            <button type="button" id="pf-avatar-reset" class="btn btn-danger btn-sm">Usar escudo</button>
+            <span class="muted">Salvo na memória do navegador</span>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Nome no perfil</span>
+          <input type="text" id="pf-name-input" class="input" maxlength="40" required />
+        </label>
+
+        <label class="field">
+          <span>Título exibido (desbloqueado por Marcos)</span>
+          <select id="pf-title-select" class="input"></select>
+        </label>
+
+        <div class="pf-milestones-preview">
+          <span class="muted">Seus marcos e títulos:</span>
+          <div id="pf-titles-grid" class="pf-titles-grid"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Salvar Perfil</button>
+      </form>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
