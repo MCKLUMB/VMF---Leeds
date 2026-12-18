@@ -1,5 +1,6 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycby9-VqZR4xY_CkkRe3t_n97SOMmo4QJw8UH3g4h8ZB_9PiBzGiYhURxdWQhbTIwOQC0/exec';
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
+const PROFILE_STORAGE_KEY = 'vmc_coach_profile_v1';
 
 /**
  * Escudo por clube.
@@ -51,6 +52,23 @@ const COACH_GROUPS = [
   }
 ];
 
+const MARCO_TITLES = [
+  { match: 'primeiro jogo', title: 'Estreante' },
+  { match: 'primeira vitória', title: 'Vencedor' },
+  { match: '10ª vitória', title: 'Estrategista' },
+  { match: '25ª vitória', title: 'Comandante' },
+  { match: '50ª vitória', title: 'Mestre Tático' },
+  { match: '100ª vitória', title: 'Lenda da Casamata' },
+  { match: '50º jogo', title: 'Veterano' },
+  { match: '100º jogo', title: 'Centurião' },
+  { match: '200º jogo', title: 'Ícone do Clube' },
+  { match: '50º gol', title: 'Ataque Letal' },
+  { match: '100º gol', title: 'Máquina de Gols' },
+  { match: '250º gol', title: 'Imparável' },
+  { match: '5 vitórias seguidas', title: 'Embalado' },
+  { match: '10 invictos', title: 'Muralha Invicta' }
+];
+
 const state = {
   publicData: null,
   coachData: null,
@@ -59,6 +77,7 @@ const state = {
   refreshTimer: null
 };
 
+let tempAvatarDataUrl = null;
 const el = (id) => document.getElementById(id);
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -73,28 +92,41 @@ function bindEvents() {
       document.querySelectorAll('#public-tabs .tab').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('#public-view .tab-panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
-      el(btn.dataset.tab).classList.add('active');
+      el(btn.dataset.tab)?.classList.add('active');
     });
   });
 
-  el('btn-refresh').addEventListener('click', () => initApp(true));
-  el('btn-open-login').addEventListener('click', () => {
-    el('login-error').classList.add('hidden');
-    el('login-modal').classList.remove('hidden');
-    el('login-user').focus();
+  el('btn-refresh')?.addEventListener('click', () => initApp(true));
+  el('btn-open-login')?.addEventListener('click', () => {
+    el('login-error')?.classList.add('hidden');
+    el('login-modal')?.classList.remove('hidden');
+    el('login-user')?.focus();
   });
-  el('btn-close-login').addEventListener('click', () => el('login-modal').classList.add('hidden'));
-  el('btn-logout').addEventListener('click', logout);
-  el('login-form').addEventListener('submit', handleLoginSubmit);
+  el('btn-close-login')?.addEventListener('click', () => el('login-modal')?.classList.add('hidden'));
+  el('btn-logout')?.addEventListener('click', logout);
+  el('login-form')?.addEventListener('submit', handleLoginSubmit);
 
-  el('btn-close-player').addEventListener('click', () => el('player-modal').classList.add('hidden'));
-  el('player-modal').addEventListener('click', (e) => {
-    if (e.target.id === 'player-modal') el('player-modal').classList.add('hidden');
+  // Modal do jogador (Elenco Completo)
+  el('btn-close-player')?.addEventListener('click', () => el('player-modal')?.classList.add('hidden'));
+  el('player-modal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'player-modal') el('player-modal')?.classList.add('hidden');
   });
 
-  el('search-pub-elenco').addEventListener('input', (e) => renderPublicElenco(e.target.value));
-  el('search-pub-jogos').addEventListener('input', (e) => renderPublicJogos(e.target.value));
-  el('search-coach-table').addEventListener('input', (e) => renderCoachTab(state.activeCoachTab, e.target.value));
+  // Modal de Editar Perfil
+  el('btn-close-profile')?.addEventListener('click', () => el('profile-modal')?.classList.add('hidden'));
+  el('profile-modal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'profile-modal') el('profile-modal')?.classList.add('hidden');
+  });
+  el('profile-form')?.addEventListener('submit', handleProfileSave);
+  el('pf-avatar-file')?.addEventListener('change', handleAvatarUpload);
+  el('pf-avatar-reset')?.addEventListener('click', () => {
+    tempAvatarDataUrl = '';
+    updateAvatarPreview('');
+  });
+
+  el('search-pub-elenco')?.addEventListener('input', (e) => renderPublicElenco(e.target.value));
+  el('search-pub-jogos')?.addEventListener('input', (e) => renderPublicJogos(e.target.value));
+  el('search-coach-table')?.addEventListener('input', (e) => renderCoachTab(state.activeCoachTab, e.target.value));
 }
 
 function getLogoForClub(clubName) {
@@ -115,11 +147,11 @@ function applyClubLogo(clubName) {
     }
     img.onerror = () => {
       img.classList.add('hidden');
-      if (id === 'header-club-logo') el('header-logo-fallback').classList.remove('hidden');
+      if (id === 'header-club-logo') el('header-logo-fallback')?.classList.remove('hidden');
     };
     img.onload = () => {
       img.classList.remove('hidden');
-      if (id === 'header-club-logo') el('header-logo-fallback').classList.add('hidden');
+      if (id === 'header-club-logo') el('header-logo-fallback')?.classList.add('hidden');
     };
     img.src = src;
   });
@@ -140,6 +172,7 @@ async function initApp(forceNoCache = false) {
 
 function setSyncStatus(text, kind = '') {
   const pill = el('sync-status');
+  if (!pill) return;
   pill.textContent = text;
   pill.className = 'status-pill' + (kind ? ' ' + kind : '');
 }
@@ -160,15 +193,15 @@ async function loadPublicData(forceNoCache = false) {
     setSyncStatus('Atualizado às ' + formatTime(json.data?.meta?.ultima_sincronizacao), 'ok');
   } catch (err) {
     setSyncStatus('Erro na sincronização', 'err');
-    el('club-subtitle').textContent = err.message;
+    if (el('club-subtitle')) el('club-subtitle').textContent = err.message;
   }
 }
 
 function showPublicView() {
-  el('public-view').classList.remove('hidden');
-  el('coach-view').classList.add('hidden');
-  el('btn-open-login').classList.remove('hidden');
-  el('btn-logout').classList.add('hidden');
+  el('public-view')?.classList.remove('hidden');
+  el('coach-view')?.classList.add('hidden');
+  el('btn-open-login')?.classList.remove('hidden');
+  el('btn-logout')?.classList.add('hidden');
 }
 
 function renderPublicData() {
@@ -178,11 +211,11 @@ function renderPublicData() {
   const clubName = d.meta?.clube || 'Leeds United';
   applyClubLogo(clubName);
 
-  el('club-title').textContent = clubName;
-  el('club-subtitle').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
-  el('hero-club-name').textContent = clubName;
-  el('hero-club-meta').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
-  el('pub-next-match').textContent = d.proximo_jogo || 'Sem partida agendada';
+  if (el('club-title')) el('club-title').textContent = clubName;
+  if (el('club-subtitle')) el('club-subtitle').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
+  if (el('hero-club-name')) el('hero-club-name').textContent = clubName;
+  if (el('hero-club-meta')) el('hero-club-meta').textContent = `${d.meta?.estadio || ''} · Temporada ${d.meta?.temporada || ''}`;
+  if (el('pub-next-match')) el('pub-next-match').textContent = d.proximo_jogo || 'Sem partida agendada';
 
   const encerrados = (d.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
   const v = encerrados.filter(j => j.resultado === 'V').length;
@@ -193,18 +226,20 @@ function renderPublicData() {
   const gc = encerrados.reduce((s, j) => s + (Number(j.gc) || 0), 0);
   const aprov = encerrados.length ? ((pts / (encerrados.length * 3)) * 100).toFixed(1) + '%' : '0%';
 
-  el('pub-kpis').innerHTML = [
-    ['Jogos', encerrados.length, 'Partidas encerradas', false],
-    ['Pontos', pts, `${v}V · ${e}E · ${der}D`, true],
-    ['Aproveitamento', aprov, 'Na temporada', false],
-    ['Gols Pró / Contra', `${gf} / ${gc}`, `Saldo: ${gf - gc >= 0 ? '+' : ''}${gf - gc}`, false]
-  ].map(([label, val, sub, accent]) => `
-    <div class="kpi-card${accent ? ' accent' : ''}">
-      <div class="kpi-label">${escapeHtml(label)}</div>
-      <div class="kpi-value">${escapeHtml(String(val))}</div>
-      <div class="kpi-sub">${escapeHtml(sub)}</div>
-    </div>
-  `).join('');
+  if (el('pub-kpis')) {
+    el('pub-kpis').innerHTML = [
+      ['Jogos', encerrados.length, 'Partidas encerradas', false],
+      ['Pontos', pts, `${v}V · ${e}E · ${der}D`, true],
+      ['Aproveitamento', aprov, 'Na temporada', false],
+      ['Gols Pró / Contra', `${gf} / ${gc}`, `Saldo: ${gf - gc >= 0 ? '+' : ''}${gf - gc}`, false]
+    ].map(([label, val, sub, accent]) => `
+      <div class="kpi-card${accent ? ' accent' : ''}">
+        <div class="kpi-label">${escapeHtml(label)}</div>
+        <div class="kpi-value">${escapeHtml(String(val))}</div>
+        <div class="kpi-sub">${escapeHtml(sub)}</div>
+      </div>
+    `).join('');
+  }
 
   renderObjectTable('pub-last-matches', [...encerrados].slice(-5).reverse(), [
     ['data', 'Data'],
@@ -215,8 +250,8 @@ function renderPublicData() {
     ['resultado', 'Res.']
   ]);
 
-  renderPublicElenco(el('search-pub-elenco').value);
-  renderPublicJogos(el('search-pub-jogos').value);
+  renderPublicElenco(el('search-pub-elenco')?.value || '');
+  renderPublicJogos(el('search-pub-jogos')?.value || '');
   renderCleanRawTable('pub-trofeus-table', d.trofeus || []);
 }
 
@@ -263,9 +298,11 @@ async function handleLoginSubmit(e) {
   e.preventDefault();
   const btn = el('btn-submit-login');
   const errBox = el('login-error');
-  errBox.classList.add('hidden');
-  btn.disabled = true;
-  btn.textContent = 'Validando...';
+  errBox?.classList.add('hidden');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Validando...';
+  }
 
   try {
     const user = el('login-user').value.trim();
@@ -280,15 +317,19 @@ async function handleLoginSubmit(e) {
 
     sessionStorage.setItem('vmc_token', json.token);
     sessionStorage.setItem('vmc_clube', json.clube);
-    el('login-form').reset();
-    el('login-modal').classList.add('hidden');
+    el('login-form')?.reset();
+    el('login-modal')?.classList.add('hidden');
     await loadCoachData(json.token);
   } catch (err) {
-    errBox.textContent = err.message;
-    errBox.classList.remove('hidden');
+    if (errBox) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+    }
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Entrar';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Entrar';
+    }
   }
 }
 
@@ -319,7 +360,7 @@ async function loadCoachData(token) {
     applyClubLogo(state.coachClub);
     showCoachView(state.coachClub);
     buildCoachSidebar();
-    renderCoachTab(state.activeCoachTab, el('search-coach-table').value);
+    renderCoachTab(state.activeCoachTab, el('search-coach-table')?.value || '');
     setSyncStatus('Atualizado às ' + formatTime(json.data?.meta?.ultima_sincronizacao), 'ok');
   } catch (err) {
     setSyncStatus('Erro ao carregar painel', 'err');
@@ -327,19 +368,23 @@ async function loadCoachData(token) {
 }
 
 function showCoachView(clube) {
-  el('public-view').classList.add('hidden');
-  el('coach-view').classList.remove('hidden');
-  el('btn-open-login').classList.add('hidden');
-  el('btn-logout').classList.remove('hidden');
+  el('public-view')?.classList.add('hidden');
+  el('coach-view')?.classList.remove('hidden');
+  el('btn-open-login')?.classList.add('hidden');
+  el('btn-logout')?.classList.remove('hidden');
 
-  el('club-title').textContent = clube;
-  el('club-subtitle').textContent = 'Área do Treinador · Visão Completa';
-  el('coach-club-label').textContent = clube;
-  el('coach-sheet-label').textContent = state.coachData?.meta?.planilha ? ` · ${state.coachData.meta.planilha}` : '';
+  if (el('club-title')) el('club-title').textContent = clube;
+  if (el('club-subtitle')) el('club-subtitle').textContent = 'Área do Treinador · Visão Completa';
+  if (el('coach-club-label')) el('coach-club-label').textContent = clube;
+  if (el('coach-sheet-label')) {
+    el('coach-sheet-label').textContent = state.coachData?.meta?.planilha ? ` · ${state.coachData.meta.planilha}` : '';
+  }
 }
 
 function buildCoachSidebar() {
   const sidebar = el('coach-sidebar');
+  if (!sidebar) return;
+
   sidebar.innerHTML = COACH_GROUPS.map(g => `
     <div class="sidebar-group">${escapeHtml(g.label)}</div>
     ${g.tabs.map(([key, label]) => `
@@ -352,7 +397,7 @@ function buildCoachSidebar() {
   sidebar.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
       state.activeCoachTab = btn.dataset.key;
-      el('search-coach-table').value = '';
+      if (el('search-coach-table')) el('search-coach-table').value = '';
       sidebar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderCoachTab(state.activeCoachTab, '');
@@ -364,41 +409,42 @@ function renderCoachTab(tabKey, query = '') {
   const summary = el('coach-summary-panel');
   const tableCard = el('coach-table-card');
   const label = COACH_GROUPS.flatMap(g => g.tabs).find(([k]) => k === tabKey)?.[1] || tabKey.toUpperCase();
-  el('coach-tab-title').textContent = label;
+  if (el('coach-tab-title')) el('coach-tab-title').textContent = label;
 
   if (tabKey === 'resumo') {
-    summary.classList.remove('hidden');
-    tableCard.classList.add('hidden');
+    summary?.classList.remove('hidden');
+    tableCard?.classList.add('hidden');
     renderCoachExecutiveSummary();
     return;
   }
 
   if (tabKey === 'elenco') {
-    summary.classList.add('hidden');
-    tableCard.classList.remove('hidden');
+    summary?.classList.add('hidden');
+    tableCard?.classList.remove('hidden');
     const count = renderCoachElencoLean(state.coachData?.elenco || [], query);
-    el('coach-tab-count').textContent = `${count} atleta(s) · clique em um jogador para abrir a ficha completa`;
+    if (el('coach-tab-count')) {
+      el('coach-tab-count').textContent = `${count} atleta(s) · clique em um jogador para abrir a ficha completa`;
+    }
     return;
   }
 
   if (tabKey === 'estrelas') {
-    summary.classList.remove('hidden');
-    tableCard.classList.add('hidden');
+    summary?.classList.remove('hidden');
+    tableCard?.classList.add('hidden');
     renderCoachEstrelas(state.coachData?.estrelas || []);
     return;
   }
 
-  
-  summary.classList.add('hidden');
-  tableCard.classList.remove('hidden');
+  summary?.classList.add('hidden');
+  tableCard?.classList.remove('hidden');
 
   const rawRows = state.coachData?.[tabKey] || [];
   const count = renderCleanRawTable('coach-table-container', rawRows, query);
-  el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
+  if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
 }
 
 /* =========================================================
- * RESUMO EXECUTIVO DO TREINADOR
+ * RESUMO EXECUTIVO DO TREINADOR + CARD DE NÍVEL/XP
  * ========================================================= */
 function renderCoachExecutiveSummary() {
   const d = state.coachData || {};
@@ -450,6 +496,7 @@ function renderCoachExecutiveSummary() {
   const lastMatchesHtml = buildMiniMatchesHtml([...encerrados].slice(-5).reverse());
 
   el('coach-summary-panel').innerHTML = `
+    ${buildLevelCardHtml(d)}
     ${kpisHtml}
     <div class="summary-grid">
       <div class="card">
@@ -462,6 +509,9 @@ function renderCoachExecutiveSummary() {
       </div>
     </div>
   `;
+
+  el('btn-edit-profile')?.addEventListener('click', () => openProfileModal(d));
+  el('level-avatar-trigger')?.addEventListener('click', () => openProfileModal(d));
 }
 
 function buildMiniMatchesHtml(rows) {
@@ -482,6 +532,191 @@ function buildMiniMatchesHtml(rows) {
       </tbody>
     </table>
   `;
+}
+
+/* =========================================================
+ * PERFIL DO TREINADOR, NÍVEL/XP (METAS) E TÍTULOS (TROFEUS)
+ * ========================================================= */
+function getSavedProfile(d) {
+  let defaultName = 'Nicolas Silveira';
+  const clubeRows = d?.clube || [];
+  const idIdx = clubeRows.findIndex(r => String(r?.[0] ?? '').trim().toLowerCase() === 'clube');
+  if (idIdx >= 0 && clubeRows[idIdx + 1]?.[1]) {
+    defaultName = String(clubeRows[idIdx + 1][1]).trim();
+  }
+  const base = { name: defaultName, title: 'Treinador', avatar: '' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || 'null');
+    return saved ? { ...base, ...saved } : base;
+  } catch {
+    return base;
+  }
+}
+
+function getLevelInfo(d) {
+  const rows = d?.metas || [];
+  const findVal = (label) => {
+    const row = rows.find(r => String(r?.[0] ?? '').toLowerCase().includes(label));
+    return row ? toNum(row[1]) : 0;
+  };
+  const xp = findVal('experiência') || findVal('experiencia');
+  const level = findVal('nível do treinador') || findVal('nivel do treinador') || 1;
+  const remaining = findVal('próximo nível') || findVal('proximo nivel');
+  const meta = xp + remaining || 100;
+  const pct = Math.max(0, Math.min(100, Math.round((xp / meta) * 100)));
+  return { xp, level, prevLevel: Math.max(1, level - 1), nextLevel: level + 1, remaining, meta, pct };
+}
+
+function getMilestoneTitles(d) {
+  const rows = d?.trofeus || [];
+  const unlocked = [{ title: 'Treinador', marco: 'Padrão', unlocked: true }];
+  const all = [{ title: 'Treinador', marco: 'Padrão', unlocked: true }];
+
+  MARCO_TITLES.forEach(item => {
+    const row = rows.find(r => String(r?.[0] ?? '').toLowerCase().includes(item.match));
+    const statusText = row ? `${row[1] ?? ''} ${row[2] ?? ''}`.toLowerCase() : 'a conquistar';
+    const isUnlocked = !!row && !statusText.includes('a conquistar') && statusText.trim() !== '';
+    const entry = { title: item.title, marco: row?.[0] || item.match, unlocked: isUnlocked };
+    all.push(entry);
+    if (isUnlocked) unlocked.push(entry);
+  });
+
+  return { unlocked, all };
+}
+
+function buildLevelCardHtml(d) {
+  const profile = getSavedProfile(d);
+  const lv = getLevelInfo(d);
+  const initials = profile.name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'TR';
+  const clubLogo = getLogoForClub(state.coachClub || 'Leeds United');
+  const avatarSrc = profile.avatar || clubLogo;
+
+  const avatarHtml = avatarSrc
+    ? `<img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(profile.name)}" class="level-avatar-img"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';" />
+       <span class="level-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>`
+    : `<span class="level-avatar-fallback">${escapeHtml(initials)}</span>`;
+
+  return `
+    <div class="level-card">
+      <div class="level-top">
+        <div class="level-identity">
+          <div class="level-avatar-ring" id="level-avatar-trigger" title="Clique para editar perfil">
+            ${avatarHtml}
+          </div>
+          <div class="level-meta">
+            <span class="level-title-pill">${escapeHtml(profile.title)}</span>
+            <div class="level-name-row">
+              <span class="level-name">${escapeHtml(profile.name)}</span>
+              <button id="btn-edit-profile" class="btn-edit-pencil" title="Editar perfil">✎</button>
+            </div>
+          </div>
+        </div>
+        <div class="level-badge-box">
+          <span class="level-badge-lbl">Nível atual</span>
+          <span class="level-badge-num">${lv.level}</span>
+        </div>
+      </div>
+
+      <div class="level-progress-head">
+        <div>
+          <span class="level-side-lbl">Anterior</span>
+          <span class="level-side-val">Nv. ${lv.prevLevel}</span>
+        </div>
+        <div class="level-xp-center">
+          ${lv.xp.toLocaleString('pt-BR')} / ${lv.meta.toLocaleString('pt-BR')} XP (${lv.pct}%)
+        </div>
+        <div style="text-align:right;">
+          <span class="level-side-lbl">Próximo</span>
+          <span class="level-side-val next">Nv. ${lv.nextLevel}</span>
+        </div>
+      </div>
+
+      <div class="level-bar-row">
+        <span class="level-bar-num">${lv.prevLevel}</span>
+        <div class="level-bar-track">
+          <div class="level-bar-fill" style="width:${lv.pct}%"></div>
+        </div>
+        <span class="level-bar-num next">${lv.nextLevel}</span>
+      </div>
+
+      <div class="level-progress-foot">
+        <span>Faltam ${lv.remaining.toLocaleString('pt-BR')} XP</span>
+        <span>Meta: ${lv.meta.toLocaleString('pt-BR')} XP</span>
+      </div>
+    </div>
+  `;
+}
+
+function openProfileModal(d) {
+  if (!el('profile-modal')) return;
+  const profile = getSavedProfile(d);
+  const { unlocked, all } = getMilestoneTitles(d);
+  tempAvatarDataUrl = profile.avatar || '';
+
+  if (el('pf-name-input')) el('pf-name-input').value = profile.name;
+  if (el('pf-title-select')) {
+    el('pf-title-select').innerHTML = unlocked
+      .map(t => `<option value="${escapeHtml(t.title)}" ${t.title === profile.title ? 'selected' : ''}>${escapeHtml(t.title)} (${escapeHtml(t.marco)})</option>`)
+      .join('');
+  }
+  if (el('pf-titles-grid')) {
+    el('pf-titles-grid').innerHTML = all
+      .map(t => `<span class="pf-title-chip ${t.unlocked ? 'unlocked' : 'locked'}" title="${escapeHtml(t.marco)}">${t.unlocked ? '★ ' : '🔒 '}${escapeHtml(t.title)}</span>`)
+      .join('');
+  }
+
+  updateAvatarPreview(tempAvatarDataUrl);
+  el('profile-modal').classList.remove('hidden');
+}
+
+function handleAvatarUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    tempAvatarDataUrl = String(reader.result || '');
+    updateAvatarPreview(tempAvatarDataUrl);
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateAvatarPreview(src) {
+  const img = el('pf-avatar-preview');
+  const fb = el('pf-avatar-fallback');
+  const name = el('pf-name-input')?.value.trim() || 'TR';
+  if (fb) fb.textContent = name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+
+  if (src) {
+    if (img) {
+      img.src = src;
+      img.classList.remove('hidden');
+    }
+    fb?.classList.add('hidden');
+  } else {
+    if (img) {
+      img.src = '';
+      img.classList.add('hidden');
+    }
+    fb?.classList.remove('hidden');
+  }
+}
+
+function handleProfileSave(e) {
+  e.preventDefault();
+  const payload = {
+    name: el('pf-name-input')?.value.trim() || 'Treinador',
+    title: el('pf-title-select')?.value || 'Treinador',
+    avatar: tempAvatarDataUrl ?? ''
+  };
+  try {
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    alert('Imagem muito grande para salvar na memória do navegador. Tente uma imagem menor.');
+    return;
+  }
+  el('profile-modal')?.classList.add('hidden');
+  renderCoachExecutiveSummary();
 }
 
 /* =========================================================
@@ -573,6 +808,7 @@ function renderCoachElencoLean(rawRows, query = '') {
 }
 
 function openPlayerModal(p) {
+  if (!el('player-modal')) return;
   const parts = p.rp.split('·').map(s => s.trim()).filter(Boolean);
   const age = parts[0] || '—';
   const foot = parts[1] || '—';
@@ -636,10 +872,137 @@ function openPlayerModal(p) {
 }
 
 /* =========================================================
- * RENDERIZAÇÃO INTELIGENTE DE TABELAS
+ * ABA ESTRELAS — CARD SIMPLIFICADO + SETA DINÂMICA (▲ / ▼)
+ * ========================================================= */
+function renderCoachEstrelas(rawRows) {
+  const clubName = state.coachClub || state.publicData?.meta?.clube || 'Leeds United';
+  const findSector = (prefix) => {
+    const row = (rawRows || []).find(r =>
+      String(r?.[0] ?? '').trim().toUpperCase().startsWith(prefix)
+    );
+    if (!row) return { avg: 0, starsText: '' };
+    return {
+      avg: parseFloat(String(row[1] ?? '0').replace(',', '.')) || 0,
+      starsText: String(row[2] ?? '')
+    };
+  };
+
+  const ata = findSector('ATAQUE');
+  const med = findSector('MEIO');
+  const def = findSector('DEFESA');
+  const ger = findSector('GERAL');
+
+  const curr = {
+    ata: Number(ata.avg.toFixed(2)),
+    med: Number(med.avg.toFixed(2)),
+    def: Number(def.avg.toFixed(2)),
+    ger: Number(ger.avg.toFixed(2))
+  };
+
+  const storageKey = `vmc_stars_hist_${clubName.toLowerCase().replace(/\s+/g, '_')}`;
+  let hist = { values: null, trends: { ata: 0, med: 0, def: 0, ger: 0 } };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (saved && saved.values) hist = saved;
+  } catch {}
+
+  if (hist.values) {
+    ['ata', 'med', 'def', 'ger'].forEach(k => {
+      const diff = Number((curr[k] - (hist.values[k] ?? curr[k])).toFixed(2));
+      if (diff !== 0) hist.trends[k] = diff;
+    });
+  }
+  hist.values = curr;
+  try { localStorage.setItem(storageKey, JSON.stringify(hist)); } catch {}
+
+  const starMatch = ger.starsText.match(/\(([\d,.]+)\)/);
+  const starScore = starMatch ? parseFloat(starMatch[1].replace(',', '.')) : ovrToStars(curr.ger);
+  const fullStars = Math.floor(starScore);
+  const hasHalf = starScore - fullStars >= 0.25 && starScore - fullStars < 0.75;
+  const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
+  const starsHtml =
+    '★'.repeat(fullStars) +
+    (hasHalf ? '<span class="star-half">★</span>' : '') +
+    '<span class="star-empty">★</span>'.repeat(emptyStars);
+
+  const logoSrc = getLogoForClub(clubName);
+  const initials = clubName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+  const crestHtml = logoSrc
+    ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(clubName)}" class="stars-crest"
+         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+       <div class="stars-crest-fallback" style="display:none;">${escapeHtml(initials)}</div>`
+    : `<div class="stars-crest-fallback">${escapeHtml(initials)}</div>`;
+
+  const sectorHtml = (label, key) => {
+    const val = Math.round(curr[key]);
+    const diff = hist.trends[key] || 0;
+    const arrow = diff > 0
+      ? '<span class="trend-up" title="Subiu">▲</span>'
+      : diff < 0
+      ? '<span class="trend-down" title="Baixou">▼</span>'
+      : '';
+    const diffLine = diff > 0
+      ? `<span class="trend-diff up">+${diff.toFixed(1)}</span>`
+      : diff < 0
+      ? `<span class="trend-diff down">${diff.toFixed(1)}</span>`
+      : '';
+    return `
+      <div class="sector-box">
+        <div class="sector-lbl">${label}</div>
+        <div class="sector-val-row">
+          <span class="sector-num">${val}</span>
+          ${arrow}
+        </div>
+        ${diffLine}
+      </div>
+    `;
+  };
+
+  const gDiff = hist.trends.ger || 0;
+  const gArrow = gDiff > 0
+    ? '<span class="trend-up">▲</span>'
+    : gDiff < 0
+    ? '<span class="trend-down">▼</span>'
+    : '';
+
+  el('coach-summary-panel').innerHTML = `
+    <div class="stars-wrap">
+      <div class="stars-card">
+        <div class="stars-club-name">${escapeHtml(clubName)}</div>
+        ${crestHtml}
+        <div class="stars-rating-row" aria-label="${starScore} estrelas">${starsHtml}</div>
+        <div class="stars-general-line">
+          Geral: <strong>${Math.round(curr.ger)}</strong> ${gArrow} (${starScore.toFixed(1).replace('.', ',')}★)
+        </div>
+        <div class="stars-sectors">
+          ${sectorHtml('ATA', 'ata')}
+          ${sectorHtml('MED', 'med')}
+          ${sectorHtml('DEF', 'def')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function ovrToStars(ovr) {
+  if (ovr >= 83) return 5;
+  if (ovr >= 79) return 4.5;
+  if (ovr >= 75) return 4;
+  if (ovr >= 72) return 3.5;
+  if (ovr >= 69) return 3;
+  if (ovr >= 66) return 2.5;
+  if (ovr >= 63) return 2;
+  if (ovr >= 60) return 1.5;
+  if (ovr >= 55) return 1;
+  return 0.5;
+}
+
+/* =========================================================
+ * RENDERIZAÇÃO INTELIGENTE DE TABELAS E UTILITÁRIOS
  * ========================================================= */
 function renderObjectTable(containerId, rows, columns) {
   const target = el(containerId);
+  if (!target) return;
   if (!rows || !rows.length) {
     target.innerHTML = '<p class="muted" style="padding:1rem;">Nenhum registro encontrado.</p>';
     return;
@@ -665,6 +1028,7 @@ function renderObjectTable(containerId, rows, columns) {
 
 function renderCleanRawTable(containerId, rawRows, query = '') {
   const target = el(containerId);
+  if (!target) return 0;
   if (!rawRows || !rawRows.length) {
     target.innerHTML = '<p class="muted" style="padding:1rem;">Aba vazia ou sem dados.</p>';
     return 0;
@@ -766,134 +1130,3 @@ function escapeHtml(val) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
-
-/* =========================================================
- * ABA ESTRELAS — CARD SIMPLIFICADO + SETA DINÂMICA (▲ / ▼)
- * ========================================================= */
-function renderCoachEstrelas(rawRows) {
-  const clubName = state.coachClub || state.publicData?.meta?.clube || 'Leeds United';
-  const findSector = (prefix) => {
-    const row = (rawRows || []).find(r =>
-      String(r?.[0] ?? '').trim().toUpperCase().startsWith(prefix)
-    );
-    if (!row) return { avg: 0, starsText: '' };
-    return {
-      avg: parseFloat(String(row[1] ?? '0').replace(',', '.')) || 0,
-      starsText: String(row[2] ?? '')
-    };
-  };
-
-  const ata = findSector('ATAQUE');
-  const med = findSector('MEIO');
-  const def = findSector('DEFESA');
-  const ger = findSector('GERAL');
-
-  const curr = {
-    ata: Number(ata.avg.toFixed(2)),
-    med: Number(med.avg.toFixed(2)),
-    def: Number(def.avg.toFixed(2)),
-    ger: Number(ger.avg.toFixed(2))
-  };
-
-  // Compara com o último snapshot salvo e mantém a seta visível
-  const storageKey = `vmc_stars_hist_${clubName.toLowerCase().replace(/\s+/g, '_')}`;
-  let hist = { values: null, trends: { ata: 0, med: 0, def: 0, ger: 0 } };
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    if (saved && saved.values) hist = saved;
-  } catch {}
-
-  if (hist.values) {
-    ['ata', 'med', 'def', 'ger'].forEach(k => {
-      const diff = Number((curr[k] - (hist.values[k] ?? curr[k])).toFixed(2));
-      if (diff !== 0) hist.trends[k] = diff;
-    });
-  }
-  hist.values = curr;
-  try { localStorage.setItem(storageKey, JSON.stringify(hist)); } catch {}
-
-  // Estrelas numéricas vindas do texto "(4,5)" ou calculadas
-  const starMatch = ger.starsText.match(/\(([\d,.]+)\)/);
-  const starScore = starMatch ? parseFloat(starMatch[1].replace(',', '.')) : ovrToStars(curr.ger);
-  const fullStars = Math.floor(starScore);
-  const hasHalf = starScore - fullStars >= 0.25 && starScore - fullStars < 0.75;
-  const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
-  const starsHtml =
-    '★'.repeat(fullStars) +
-    (hasHalf ? '<span class="star-half">★</span>' : '') +
-    '<span class="star-empty">★</span>'.repeat(emptyStars);
-
-  const logoSrc = getLogoForClub(clubName);
-  const initials = clubName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
-  const crestHtml = logoSrc
-    ? `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(clubName)}" class="stars-crest"
-         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-       <div class="stars-crest-fallback" style="display:none;">${escapeHtml(initials)}</div>`
-    : `<div class="stars-crest-fallback">${escapeHtml(initials)}</div>`;
-
-  const sectorHtml = (label, key) => {
-    const val = Math.round(curr[key]);
-    const diff = hist.trends[key] || 0;
-    const arrow = diff > 0
-      ? '<span class="trend-up" title="Subiu">▲</span>'
-      : diff < 0
-      ? '<span class="trend-down" title="Baixou">▼</span>'
-      : '';
-    const diffLine = diff > 0
-      ? `<span class="trend-diff up">+${diff.toFixed(1)}</span>`
-      : diff < 0
-      ? `<span class="trend-diff down">${diff.toFixed(1)}</span>`
-      : '';
-    return `
-      <div class="sector-box">
-        <div class="sector-lbl">${label}</div>
-        <div class="sector-val-row">
-          <span class="sector-num">${val}</span>
-          ${arrow}
-        </div>
-        ${diffLine}
-      </div>
-    `;
-  };
-
-  const gDiff = hist.trends.ger || 0;
-  const gArrow = gDiff > 0
-    ? '<span class="trend-up">▲</span>'
-    : gDiff < 0
-    ? '<span class="trend-down">▼</span>'
-    : '';
-
-  el('coach-summary-panel').innerHTML = `
-    <div class="stars-wrap">
-      <div class="stars-card">
-        <div class="stars-club-name">${escapeHtml(clubName)}</div>
-        ${crestHtml}
-        <div class="stars-rating-row" aria-label="${starScore} estrelas">${starsHtml}</div>
-        <div class="stars-general-line">
-          Geral: <strong>${Math.round(curr.ger)}</strong> ${gArrow} (${starScore.toFixed(1).replace('.', ',')}★)
-        </div>
-        <div class="stars-sectors">
-          ${sectorHtml('ATA', 'ata')}
-          ${sectorHtml('MED', 'med')}
-          ${sectorHtml('DEF', 'def')}
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function ovrToStars(ovr) {
-  if (ovr >= 83) return 5;
-  if (ovr >= 79) return 4.5;
-  if (ovr >= 75) return 4;
-  if (ovr >= 72) return 3.5;
-  if (ovr >= 69) return 3;
-  if (ovr >= 66) return 2.5;
-  if (ovr >= 63) return 2;
-  if (ovr >= 60) return 1.5;
-  if (ovr >= 55) return 1;
-  return 0.5;
-}
-
-
-
