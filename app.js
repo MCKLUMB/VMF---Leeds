@@ -2,10 +2,6 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby9-VqZR4xY_CkkRe3t_n97
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 const PROFILE_STORAGE_KEY = 'vmc_coach_profile_v1';
 
-/**
- * Escudo por clube.
- * Salve "leeds.png" na mesma pasta do index.html (ou cole uma URL direta).
- */
 const CLUB_LOGOS = {
   'Leeds United': 'leeds.png',
   'leeds': 'leeds.png'
@@ -122,6 +118,12 @@ function bindEvents() {
   el('pf-avatar-reset')?.addEventListener('click', () => {
     tempAvatarDataUrl = '';
     updateAvatarPreview('');
+  });
+
+  // Modal de Detalhes do Jogo (Gols do Leeds)
+  el('btn-close-match')?.addEventListener('click', () => el('match-modal')?.classList.add('hidden'));
+  el('match-modal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'match-modal') el('match-modal')?.classList.add('hidden');
   });
 
   el('search-pub-elenco')?.addEventListener('input', (e) => renderPublicElenco(e.target.value));
@@ -241,6 +243,8 @@ function renderPublicData() {
     `).join('');
   }
 
+  renderPublicStarsAndLevel();
+
   renderObjectTable('pub-last-matches', [...encerrados].slice(-5).reverse(), [
     ['data', 'Data'],
     ['competicao', 'Competição'],
@@ -252,7 +256,85 @@ function renderPublicData() {
 
   renderPublicElenco(el('search-pub-elenco')?.value || '');
   renderPublicJogos(el('search-pub-jogos')?.value || '');
-  renderCleanRawTable('pub-trofeus-table', d.trofeus || []);
+  renderMilestonesTab('pub-trofeus-table', state.coachData || {}, state.publicData);
+}
+
+function renderPublicStarsAndLevel() {
+  const pubKpis = el('pub-kpis');
+  if (!pubKpis) return;
+
+  el('pub-status-strip')?.remove();
+
+  const dCoach = state.coachData || {};
+  const dPub = state.publicData || {};
+  const profile = getSavedProfile(dCoach);
+  const lv = dCoach.metas?.length ? getLevelInfo(dCoach) : calcLevelFromPublic(dPub);
+  const starInfo = getStarInfoFromPublicOrCoach(dCoach, dPub);
+
+  const full = Math.floor(starInfo.stars);
+  const half = starInfo.stars - full >= 0.25 && starInfo.stars - full < 0.75;
+  const empty = Math.max(0, 5 - full - (half ? 1 : 0));
+  const starsHtml =
+    '★'.repeat(full) +
+    (half ? '<span style="opacity:.65">★</span>' : '') +
+    '<span class="star-empty">★</span>'.repeat(empty);
+
+  const strip = document.createElement('div');
+  strip.id = 'pub-status-strip';
+  strip.className = 'pub-status-strip';
+  strip.innerHTML = `
+    <div class="pub-mini-card">
+      <div>
+        <div class="kpi-label">Força do Time</div>
+        <div class="pub-stars-text">${starsHtml}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="kpi-value" style="font-size:1.55rem;">${starInfo.ovr}</div>
+        <div class="kpi-sub">${starInfo.stars.toFixed(1).replace('.', ',')} estrelas</div>
+      </div>
+    </div>
+    <div class="pub-mini-card">
+      <div style="flex:1;">
+        <div class="kpi-label">${escapeHtml(profile.title)} · ${escapeHtml(profile.name)}</div>
+        <div class="level-bar-track" style="margin-top:0.45rem;">
+          <div class="level-bar-fill" style="width:${lv.pct}%"></div>
+        </div>
+        <div class="kpi-sub" style="margin-top:0.3rem;">${lv.xp.toLocaleString('pt-BR')} / ${lv.meta.toLocaleString('pt-BR')} XP</div>
+      </div>
+      <div style="text-align:right; min-width:60px;">
+        <div class="kpi-label">Nível</div>
+        <div class="kpi-value" style="font-size:1.65rem; color:#38bdf8;">${lv.level}</div>
+      </div>
+    </div>
+  `;
+  pubKpis.parentNode.insertBefore(strip, pubKpis);
+}
+
+function calcLevelFromPublic(dPub) {
+  const jogos = (dPub?.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const v = jogos.filter(j => j.resultado === 'V').length;
+  const e = jogos.filter(j => j.resultado === 'E').length;
+  const gf = jogos.reduce((s, j) => s + (Number(j.gf) || 0), 0);
+  const xp = v * 30 + e * 10 + gf * 2;
+  const level = Math.floor(xp / 200) + 1;
+  const meta = level * 200;
+  const pct = Math.min(100, Math.round((xp / meta) * 100));
+  return { xp, level, prevLevel: Math.max(1, level - 1), nextLevel: level + 1, remaining: Math.max(0, meta - xp), meta, pct };
+}
+
+function getStarInfoFromPublicOrCoach(dCoach, dPub) {
+  const row = (dCoach?.estrelas || []).find(r => String(r?.[0] ?? '').toUpperCase().startsWith('GERAL'));
+  if (row) {
+    const ovr = Math.round(parseFloat(String(row[1] ?? '0').replace(',', '.')) || 0);
+    return { ovr, stars: ovrToStars(ovr) };
+  }
+  const elenco = dPub?.elenco || [];
+  if (elenco.length) {
+    const avg = elenco.reduce((s, p) => s + (Number(p.overall) || 0), 0) / elenco.length;
+    const ovr = Math.round(avg);
+    return { ovr, stars: ovrToStars(ovr) };
+  }
+  return { ovr: 79, stars: 4.5 };
 }
 
 function renderPublicElenco(query = '') {
@@ -276,19 +358,86 @@ function renderPublicElenco(query = '') {
 
 function renderPublicJogos(query = '') {
   const q = query.trim().toLowerCase();
-  const rows = [...(state.publicData?.jogos || [])].reverse()
+  const all = [...(state.publicData?.jogos || [])]
     .filter(r => !q || String(r.adversario).toLowerCase().includes(q) || String(r.competicao).toLowerCase().includes(q));
-  renderObjectTable('pub-jogos-table', rows, [
-    ['data', 'Data'],
-    ['competicao', 'Competição'],
-    ['rodada', 'Rod.'],
-    ['mando', 'Mando'],
-    ['adversario', 'Adversário'],
-    ['placar', 'Placar'],
-    ['resultado', 'Res.'],
-    ['pagantes', 'Público'],
-    ['relato', 'Relato']
-  ]);
+
+  // Somente os últimos 5 jogos (mais recente primeiro)
+  const lastFive = all.slice(-5).reverse();
+  const target = el('pub-jogos-table');
+  if (!target) return;
+  if (!lastFive.length) {
+    target.innerHTML = '<p class="muted" style="padding:1rem;">Nenhum registro encontrado.</p>';
+    return;
+  }
+
+  target.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Competição</th>
+          <th>Rod.</th>
+          <th>Mando</th>
+          <th>Adversário</th>
+          <th>Placar</th>
+          <th>Res.</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${lastFive.map((j, i) => `
+          <tr class="clickable-row" data-midx="${i}" title="Clique para ver os gols">
+            <td>${escapeHtml(formatDateBR(j.data))}</td>
+            <td>${escapeHtml(j.competicao || '')}</td>
+            <td>${escapeHtml(j.rodada ?? '')}</td>
+            <td>${escapeHtml(j.mando || '')}</td>
+            <td><strong>${escapeHtml(j.adversario || '')}</strong></td>
+            <td><strong>${escapeHtml(j.gf ?? 0)} × ${escapeHtml(j.gc ?? 0)}</strong></td>
+            <td>${formatBadge(j.resultado)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  target.querySelectorAll('tr.clickable-row').forEach(tr => {
+    tr.addEventListener('click', () => openMatchModal(lastFive[Number(tr.dataset.midx)]));
+  });
+}
+
+function extractLeedsScorers(match) {
+  const gf = Number(match?.gf ?? 0);
+  if (gf <= 0) return [];
+  const text = String(match?.relato || '');
+  const m = text.match(/Gols?:\s*([^\.]+)\./i);
+  if (!m) return [];
+  return m[1].split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function openMatchModal(match) {
+  if (!match || !el('match-modal')) return;
+  if (el('mm-comp')) el('mm-comp').textContent = `${match.competicao || 'Partida'} ${match.rodada ? '· Rodada ' + match.rodada : ''}`;
+  if (el('mm-title')) el('mm-title').textContent = 'Resultado da Partida';
+  if (el('mm-gf')) el('mm-gf').textContent = match.gf ?? 0;
+  if (el('mm-gc')) el('mm-gc').textContent = match.gc ?? 0;
+  if (el('mm-opp')) el('mm-opp').textContent = match.adversario || 'Adversário';
+  if (el('mm-date')) el('mm-date').textContent = formatDateBR(match.data);
+  if (el('mm-venue')) el('mm-venue').textContent = match.mando || '';
+  if (el('mm-badge')) el('mm-badge').innerHTML = formatBadge(match.resultado);
+
+  const scorers = extractLeedsScorers(match);
+  const sec = el('mm-scorers-section');
+  const list = el('mm-scorers-list');
+  if (sec && list) {
+    if (scorers.length > 0 && Number(match.gf) > 0) {
+      list.innerHTML = scorers.map(s => `<li>⚽ ${escapeHtml(s)}</li>`).join('');
+      sec.classList.remove('hidden');
+    } else {
+      list.innerHTML = '';
+      sec.classList.add('hidden');
+    }
+  }
+
+  el('match-modal').classList.remove('hidden');
 }
 
 /* =========================================================
@@ -432,6 +581,14 @@ function renderCoachTab(tabKey, query = '') {
     summary?.classList.remove('hidden');
     tableCard?.classList.add('hidden');
     renderCoachEstrelas(state.coachData?.estrelas || []);
+    return;
+  }
+
+  if (tabKey === 'trofeus') {
+    summary?.classList.add('hidden');
+    tableCard?.classList.remove('hidden');
+    renderMilestonesTab('coach-table-container', state.coachData, state.publicData);
+    if (el('coach-tab-count')) el('coach-tab-count').textContent = 'Marcos e conquistas da carreira';
     return;
   }
 
@@ -995,6 +1152,93 @@ function ovrToStars(ovr) {
   if (ovr >= 60) return 1.5;
   if (ovr >= 55) return 1;
   return 0.5;
+}
+
+/* =========================================================
+ * ABA MARCOS & CONQUISTAS COMPLETA (CARDS + FILTRO + XP)
+ * ========================================================= */
+function renderMilestonesTab(containerId, dCoach, dPub, filter = 'all') {
+  const target = el(containerId);
+  if (!target) return;
+
+  const jogos = (dPub?.jogos || []).filter(j => String(j.situacao).toLowerCase() === 'encerrado');
+  const totalJ = jogos.length;
+  const totalV = jogos.filter(j => j.resultado === 'V').length;
+  const totalG = jogos.reduce((s, j) => s + (Number(j.gf) || 0), 0);
+
+  const lv = dCoach?.metas?.length ? getLevelInfo(dCoach) : calcLevelFromPublic(dPub);
+  let maxWinStreak = 0, curW = 0, maxInv = 0, curI = 0;
+  jogos.forEach(j => {
+    if (j.resultado === 'V') { curW++; maxWinStreak = Math.max(maxWinStreak, curW); } else curW = 0;
+    if (j.resultado !== 'D') { curI++; maxInv = Math.max(maxInv, curI); } else curI = 0;
+  });
+
+  const defs = [
+    { icon: '⚽', title: 'Primeiro Jogo', desc: 'Estreie no comando do Leeds United', reward: 'Título Estreante', cur: totalJ, goal: 1, unit: 'jogo' },
+    { icon: '🏆', title: 'Primeira Vitória', desc: 'Vença sua primeira partida oficial', reward: 'Título Vencedor', cur: totalV, goal: 1, unit: 'vitória' },
+    { icon: '🎖️', title: 'Mente Tática', desc: 'Conquiste 10 vitórias na carreira', reward: 'Título Estrategista', cur: totalV, goal: 10, unit: 'vitórias' },
+    { icon: '🔥', title: 'Embalado', desc: 'Engate 5 vitórias seguidas', reward: 'Título Embalado', cur: maxWinStreak, goal: 5, unit: 'seguidas' },
+    { icon: '🛡️', title: 'Muralha Invicta', desc: 'Fique 10 jogos seguidos sem perder', reward: 'Título Muralha Invicta', cur: maxInv, goal: 10, unit: 'invicto' },
+    { icon: '💥', title: 'Ataque Letal', desc: 'Marque 50 gols sob seu comando', reward: 'Título Ataque Letal', cur: totalG, goal: 50, unit: 'gols' },
+    { icon: '🎯', title: 'Máquina de Gols', desc: 'Marque 100 gols na carreira', reward: 'Título Máquina de Gols', cur: totalG, goal: 100, unit: 'gols' },
+    { icon: '👑', title: 'Veterano', desc: 'Complete 50 jogos à frente do clube', reward: 'Título Veterano', cur: totalJ, goal: 50, unit: 'jogos' },
+    { icon: '⚡', title: 'Comandante', desc: 'Conquiste 25 vitórias oficiais', reward: 'Título Comandante', cur: totalV, goal: 25, unit: 'vitórias' },
+    { icon: '⭐', title: 'Lenda da Casamata', desc: 'Alcance 100 vitórias pelo clube', reward: 'Título Lenda', cur: totalV, goal: 100, unit: 'vitórias' }
+  ];
+
+  const items = defs.map(m => {
+    const status = m.cur >= m.goal ? 'unlocked' : m.cur > 0 ? 'progress' : 'locked';
+    const pct = Math.min(100, Math.round((m.cur / m.goal) * 100));
+    return { ...m, status, pct };
+  });
+
+  const unlockedCount = items.filter(i => i.status === 'unlocked').length;
+  const shown = filter === 'all' ? items : items.filter(i => i.status === filter);
+
+  const cardsHtml = shown.map(m => {
+    const badgeTxt = m.status === 'unlocked' ? '✓ Desbloqueado' : m.status === 'progress' ? 'Em progresso' : 'Bloqueado';
+    return `
+      <div class="ms-card ${m.status}">
+        <div class="ms-card-head">
+          <div class="ms-icon-box">${m.icon}</div>
+          <div class="ms-title-wrap">
+            <div class="ms-title-row">
+              <span class="ms-title">${escapeHtml(m.title)}</span>
+              <span class="ms-badge ${m.status}">${badgeTxt}</span>
+            </div>
+            <div class="ms-desc">${escapeHtml(m.desc)}</div>
+          </div>
+        </div>
+        <div class="ms-foot-row">
+          <span class="ms-reward">🎁 ${escapeHtml(m.reward)}</span>
+          <span class="ms-prog-txt">${Math.min(m.cur, m.goal)} / ${m.goal} ${escapeHtml(m.unit)}</span>
+        </div>
+        <div class="ms-bar-track">
+          <div class="ms-bar-fill" style="width:${m.pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  target.innerHTML = `
+    <div class="milestones-topbar">
+      <div class="ms-seg-tabs">
+        <span class="ms-counter-pill">🏆 Marcos ${unlockedCount}/${items.length}</span>
+        <span class="ms-xp-pill">XP Total: ${lv.xp.toLocaleString('pt-BR')}</span>
+      </div>
+      <select class="ms-filter-select" id="ms-filter-${containerId}">
+        <option value="all" ${filter === 'all' ? 'selected' : ''}>Todos</option>
+        <option value="unlocked" ${filter === 'unlocked' ? 'selected' : ''}>Desbloqueados</option>
+        <option value="progress" ${filter === 'progress' ? 'selected' : ''}>Em progresso</option>
+        <option value="locked" ${filter === 'locked' ? 'selected' : ''}>Bloqueados</option>
+      </select>
+    </div>
+    <div class="ms-grid">${cardsHtml || '<p class="muted">Nenhum marco neste filtro.</p>'}</div>
+  `;
+
+  el(`ms-filter-${containerId}`)?.addEventListener('change', (e) => {
+    renderMilestonesTab(containerId, dCoach, dPub, e.target.value);
+  });
 }
 
 /* =========================================================
