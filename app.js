@@ -723,18 +723,33 @@ function openMatchModal(match) {
   if (el('mm-badge')) el('mm-badge').innerHTML = formatBadge(match.resultado);
 
   const parseList = (raw) => String(raw || '').split(/[;\n,]+/).map(s => s.trim()).filter(Boolean);
-  const golsLeeds = parseList(match.gols_leeds);
-  const assLeeds = parseList(match.assistencias_leeds);
+
+  // Cruzamento automático com a aba ATUACOES pela chave id_jogo
+  const matchAtuacoes = (state.publicData?.atuacoes || []).filter(
+    a => String(a.id_jogo ?? '').trim() === String(match.id ?? '').trim() && String(match.id ?? '').trim() !== ''
+  );
+
+  const fmtStat = (arr, field) => arr
+    .filter(a => Number(a[field]) > 0)
+    .map(a => Number(a[field]) > 1 ? `${a.nome} (${a[field]})` : a.nome);
+
+  const autoGolsLeeds = fmtStat(matchAtuacoes, 'gols');
+  const autoAssLeeds  = fmtStat(matchAtuacoes, 'assistencias');
+
+  // Fallback caso o jogo não tenha detalhes na ATUACOES
+  const golsLeeds = autoGolsLeeds.length ? autoGolsLeeds : (parseList(match.gols_leeds).length ? parseList(match.gols_leeds) : extractLeedsScorers(match));
+  const assLeeds  = autoAssLeeds.length ? autoAssLeeds : parseList(match.assistencias_leeds);
+
+  // Adversário continua vindo direto da aba JOGOS
   const golsAdv = parseList(match.gols_adversario);
-  const assAdv = parseList(match.assistencias_adversario);
-  const fallbackLeeds = !golsLeeds.length ? extractLeedsScorers(match) : [];
+  const assAdv  = parseList(match.assistencias_adversario);
 
   const sec = el('mm-scorers-section');
   const list = el('mm-scorers-list');
   if (sec && list) {
     const blocks = [];
-    if (golsLeeds.length || fallbackLeeds.length) {
-      blocks.push(`<li><strong>⚽ Gols Leeds:</strong> ${escapeHtml((golsLeeds.length ? golsLeeds : fallbackLeeds).join(' · '))}</li>`);
+    if (golsLeeds.length) {
+      blocks.push(`<li><strong>⚽ Gols Leeds:</strong> ${escapeHtml(golsLeeds.join(' · '))}</li>`);
     }
     if (assLeeds.length) {
       blocks.push(`<li><strong>🎯 Assistências Leeds:</strong> ${escapeHtml(assLeeds.join(' · '))}</li>`);
@@ -756,7 +771,6 @@ function openMatchModal(match) {
   }
   el('match-modal').classList.remove('hidden');
 }
-
 /* =========================================================
  * AUTENTICAÇÃO E ÁREA DO TREINADOR
  * ========================================================= */
