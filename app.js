@@ -962,6 +962,13 @@ function renderCoachTab(tabKey, query = '') {
     return;
   }
 
+ if (tabKey === 'financas') {
+    const finContainer = document.getElementById('coach-table-container');
+    if (finContainer && typeof renderFinancas === 'function') {
+      renderFinancas(finContainer, rawRows);
+      return;
+    }
+  }
   summary?.classList.add('hidden');
   tableCard?.classList.remove('hidden');
 
