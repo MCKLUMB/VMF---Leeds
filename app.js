@@ -2044,3 +2044,503 @@ function escapeHtml(val) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+// ===== FINANÇAS & CONTRATOS (Parser dinâmico Verify 3.1) =====
+const finState = {
+  section: 'overview',
+  payrollFilter: 'Todos',
+  payrollQuery: '',
+  contractFilter: 'Todos',
+  charts: { fixos: null, fluxo: null },
+};
+
+function escFin(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function parseNum(v) {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (v == null || v === '') return 0;
+  let s = String(v).trim().replace(/[R$\s%]/g, '');
+  if (!s) return 0;
+  if (s.includes(',') && s.includes('.')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (s.includes(',')) {
+    s = s.replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fmtBRL(v) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(parseNum(v));
+}
+
+function fmtPct(v) {
+  const n = parseNum(v);
+  const pct = Math.abs(n) <= 2 ? n * 100 : n;
+  return `${pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
+
+function openFinModal(title, rows) {
+  const modal = document.getElementById('fin-modal');
+  const titleEl = document.getElementById('fin-modal-title');
+  const bodyEl = document.getElementById('fin-modal-body');
+  if (!modal || !titleEl || !bodyEl) return;
+  titleEl.textContent = title;
+  bodyEl.innerHTML = `<div class="fin-kv-list">${rows
+    .map(([k, v]) => `<div class="fin-kv-row"><span>${escFin(k)}</span><strong>${escFin(v)}</strong></div>`)
+    .join('')}</div>`;
+  modal.classList.remove('hidden');
+}
+
+function closeFinModal() {
+  document.getElementById('fin-modal')?.classList.add('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target?.hasAttribute?.('data-fin-close')) closeFinModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeFinModal();
+});
+
+function parseFinancasRows(matrix) {
+  const fixos = {};
+  const verba = {};
+  const mov = {};
+  const composicao = {};
+  const folha = [];
+  const contratos = [];
+  const transferencias = [];
+
+  let inFolha = false;
+
+  for (let i = 0; i < matrix.length; i++) {
+    const r = matrix[i] || [];
+    const c0 = String(r[0] ?? '').trim();
+    const c4 = String(r[4] ?? '').trim();
+    const c7 = String(r[7] ?? '').trim();
+    const c10 = String(r[10] ?? '').trim();
+
+    if (inFolha && (/^05\b/.test(c0) || /^06\b/.test(c0) || /^Os três técnicos/i.test(c0))) {
+      inFolha = false;
+    }
+
+    if (c0 === 'ID' && String(r[1] ?? '').trim() === 'Grupo' && String(r[2] ?? '').trim() === 'Nome') {
+      inFolha = true;
+      continue;
+    }
+
+    if (inFolha && r[1] && r[2]) {
+      folha.push({
+        id: r[0],
+        grupo: String(r[1]).trim(),
+        nome: String(r[2]).trim(),
+        funcao: String(r[3] ?? '').trim(),
+        fim: r[4] ? String(Math.trunc(parseNum(r[4]))) : 'Sem prazo',
+        bruto: parseNum(r[5]),
+        cota: parseNum(r[6]),
+        bonus: parseNum(r[7]),
+        parteClube: parseNum(r[8]),
+        total: parseNum(r[9]),
+        contrato: String(r[10] ?? '').trim(),
+        validacao: String(r[11] ?? '').trim(),
+      });
+      continue;
+    }
+
+    if (/^(CT|PAT)-\d+/i.test(c0)) {
+      contratos.push({
+        id: c0,
+        natureza: String(r[1] ?? '').trim(),
+        categoria: String(r[2] ?? '').trim(),
+        nome: String(r[3] ?? '').trim(),
+        fim: r[4] ? String(Math.trunc(parseNum(r[4]))) : 'Indefinido',
+        valor: parseNum(r[5]),
+        frequencia: String(r[6] ?? '').trim(),
+        situacao: String(r[7] ?? '').trim(),
+        relacao: r[8] != null && r[8] !== '' ? parseNum(r[8]) : null,
+        mensal: parseNum(r[9]),
+        validacao: String(r[10] ?? '').trim(),
+      });
+      continue;
+    }
+
+    if (/^NEG-\d+/i.test(c0)) {
+      transferencias.push({
+        id: c0,
+        data: String(r[1] ?? '').trim(),
+        tipo: String(r[2] ?? '').trim(),
+        categoria: String(r[3] ?? '').trim(),
+        idAtleta: r[4],
+        valor: parseNum(r[5]),
+        situacao: String(r[6] ?? '').trim(),
+        contraparte: String(r[7] ?? '').trim(),
+        fluxo: parseNum(r[8]),
+        efeitoVerba: parseNum(r[9]),
+        validacao: String(r[10] ?? '').trim(),
+        detalhe: String(r[11] ?? '').trim(),
+        temporada: String(r[12] ?? '').trim(),
+      });
+      continue;
+    }
+
+    if (['Atletas', 'Comissão', 'Gestão', 'Base', 'Folha total', 'Outros fixos', 'Custo total', 'Renda recorrente', 'Saldo mensal¹'].includes(c0)) {
+      fixos[c0.replace('¹', '')] = { mensal: parseNum(r[1]), anual: parseNum(r[2]) };
+    }
+    if (['Inicial', 'Reinvestir', 'Vendas', 'Compras', 'Disponível', 'Contratos', 'Vencidos', 'A renovar', 'Pendências', 'Base mensal'].includes(c4)) {
+      verba[c4] = r[5];
+    }
+    if (['Bilheteria + consumo', 'Vendas', 'Outras entradas', 'Compras', 'Outras saídas', 'Saldo avulso', 'Bruto da folha', 'Cota de terceiros', 'Bônus mensais', 'Diferença²'].includes(c7)) {
+      mov[c7.replace('²', '')] = parseNum(r[8]);
+    }
+    if (['Atletas', 'Comissão', 'Gestão', 'Base', 'Outros fixos'].includes(c10) && r[11] != null) {
+      composicao[c10] = parseNum(r[11]);
+    }
+  }
+
+  return { fixos, verba, mov, composicao, folha, contratos, transferencias };
+}
+
+function renderFinancas(container, matrix) {
+  if (!container) return;
+  const data = parseFinancasRows(matrix);
+  const verbaDisp = parseNum(data.verba['Disponível']);
+  const saldoMensal = data.fixos['Saldo mensal']?.mensal ?? 0;
+  const custoTotal = data.fixos['Custo total']?.mensal ?? 0;
+  const aRenovar = parseNum(data.verba['A renovar']);
+  const pendencias = parseNum(data.verba['Pendências']);
+
+  const badgeVerba = verbaDisp < 0 ? 'is-neg' : 'is-pos';
+  const badgeSaldo = saldoMensal < 0 ? 'is-neg' : 'is-pos';
+
+  container.innerHTML = `
+    <div class="fin-wrap">
+      <div class="fin-kpi-grid">
+        <div class="fin-kpi ${badgeVerba}">
+          <span class="fin-kpi-label">Verba disponível</span>
+          <span class="fin-kpi-val">${fmtBRL(verbaDisp)}</span>
+          <span class="fin-kpi-sub">Reinvestir: ${fmtPct(data.verba['Reinvestir'])}</span>
+        </div>
+        <div class="fin-kpi ${badgeSaldo}">
+          <span class="fin-kpi-label">Saldo mensal</span>
+          <span class="fin-kpi-val">${fmtBRL(saldoMensal)}</span>
+          <span class="fin-kpi-sub">12 meses: ${fmtBRL(data.fixos['Saldo mensal']?.anual ?? saldoMensal * 12)}</span>
+        </div>
+        <div class="fin-kpi is-accent">
+          <span class="fin-kpi-label">Custo fixo / mês</span>
+          <span class="fin-kpi-val">${fmtBRL(custoTotal)}</span>
+          <span class="fin-kpi-sub">Renda: ${fmtBRL(data.fixos['Renda recorrente']?.mensal ?? 0)}</span>
+        </div>
+        <div class="fin-kpi ${aRenovar > 0 || pendencias > 0 ? 'is-warn' : 'is-pos'}">
+          <span class="fin-kpi-label">Atenção contratual</span>
+          <span class="fin-kpi-val">${aRenovar} a renovar</span>
+          <span class="fin-kpi-sub">${pendencias} pendência(s) • ${parseNum(data.verba['Vencidos'])} vencidos</span>
+        </div>
+      </div>
+
+      <nav class="fin-subnav" id="fin-subnav">
+        ${[
+          ['overview', 'Visão Geral'],
+          ['folha', `Folha (${data.folha.length})`],
+          ['contratos', `Contratos & CT (${data.contratos.length})`],
+          ['transferencias', `Transferências (${data.transferencias.length})`],
+          ['auditoria', 'Auditoria'],
+        ].map(([id, label]) => `<button type="button" class="fin-chip ${finState.section === id ? 'active' : ''}" data-fin-sec="${id}">${escFin(label)}</button>`).join('')}
+      </nav>
+
+      <div id="fin-section-body"></div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-fin-sec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      finState.section = btn.dataset.finSec;
+      renderFinancas(container, matrix);
+    });
+  });
+
+  const body = container.querySelector('#fin-section-body');
+  if (finState.section === 'overview') renderFinOverview(body, data);
+  if (finState.section === 'folha') renderFinFolha(body, data);
+  if (finState.section === 'contratos') renderFinContratos(body, data);
+  if (finState.section === 'transferencias') renderFinTransferencias(body, data);
+  if (finState.section === 'auditoria') renderFinAuditoria(body, data);
+}
+
+function renderFinOverview(body, data) {
+  body.innerHTML = `
+    <div class="fin-split">
+      <section class="fin-block">
+        <div class="fin-block-title"><span>Composição dos custos fixos</span><span class="fin-badge neutral">Toque na fatia</span></div>
+        <div class="fin-chart-box"><canvas id="fin-chart-fixos"></canvas></div>
+      </section>
+      <section class="fin-block">
+        <div class="fin-block-title"><span>Balanço mensal recorrente</span><span class="fin-badge neutral">Toque na barra</span></div>
+        <div class="fin-chart-box"><canvas id="fin-chart-fluxo"></canvas></div>
+      </section>
+    </div>
+    <section class="fin-block">
+      <div class="fin-block-title"><span>Resumo da temporada</span></div>
+      <div class="fin-kv-list">
+        <div class="fin-kv-row"><span>Bilheteria + consumo</span><strong>${fmtBRL(data.mov['Bilheteria + consumo'])}</strong></div>
+        <div class="fin-kv-row"><span>Compras confirmadas</span><strong>${fmtBRL(data.mov['Compras'])}</strong></div>
+        <div class="fin-kv-row"><span>Vendas confirmadas</span><strong>${fmtBRL(data.mov['Vendas'])}</strong></div>
+        <div class="fin-kv-row"><span>Saldo avulso</span><strong>${fmtBRL(data.mov['Saldo avulso'])}</strong></div>
+        <div class="fin-kv-row"><span>Custo mensal da base</span><strong>${fmtBRL(data.verba['Base mensal'])}</strong></div>
+      </div>
+    </section>
+  `;
+
+  if (typeof Chart === 'undefined') return;
+  finState.charts.fixos?.destroy();
+  finState.charts.fluxo?.destroy();
+
+  const compLabels = Object.keys(data.composicao);
+  const compValues = compLabels.map((k) => data.composicao[k]);
+  finState.charts.fixos = new Chart(body.querySelector('#fin-chart-fixos'), {
+    type: 'doughnut',
+    data: {
+      labels: compLabels,
+      datasets: [{ data: compValues, backgroundColor: ['#eab308', '#38bdf8', '#a78bfa', '#34d399', '#f97316'], borderWidth: 0 }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 10 } } },
+      onClick: (_, els) => {
+        if (!els.length) return;
+        const label = compLabels[els[0].index];
+        const val = compValues[els[0].index];
+        openFinModal(`Custo fixo: ${label}`, [
+          ['Mensal', fmtBRL(val)],
+          ['Projeção 12 meses', fmtBRL(val * 12)],
+        ]);
+      },
+    },
+  });
+
+  const fluxoLabels = ['Renda rec.', 'Folha total', 'Outros fixos', 'Saldo mensal'];
+  const fluxoVals = [
+    data.fixos['Renda recorrente']?.mensal ?? 0,
+    data.fixos['Folha total']?.mensal ?? 0,
+    data.fixos['Outros fixos']?.mensal ?? 0,
+    data.fixos['Saldo mensal']?.mensal ?? 0,
+  ];
+  finState.charts.fluxo = new Chart(body.querySelector('#fin-chart-fluxo'), {
+    type: 'bar',
+    data: {
+      labels: fluxoLabels,
+      datasets: [{ data: fluxoVals, backgroundColor: ['#34d399', '#f87171', '#f97316', fluxoVals[3] < 0 ? '#ef4444' : '#34d399'], borderRadius: 6 }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#cbd5e1' }, grid: { display: false } },
+        y: { ticks: { color: '#8b96a9', callback: (v) => `${(v / 1e6).toFixed(1)}M` }, grid: { color: 'rgba(38,48,67,0.5)' } },
+      },
+      onClick: (_, els) => {
+        if (!els.length) return;
+        const label = fluxoLabels[els[0].index];
+        const val = fluxoVals[els[0].index];
+        openFinModal(label, [
+          ['Valor mensal', fmtBRL(val)],
+          ['Projeção 12 meses', fmtBRL(val * 12)],
+        ]);
+      },
+    },
+  });
+}
+
+function renderFinFolha(body, data) {
+  const filters = ['Todos', 'Atleta', 'Comissão', 'Gestão', 'Base', 'Renovar'];
+  const renderList = () => {
+    const q = finState.payrollQuery.toLowerCase();
+    const list = data.folha.filter((p) => {
+      const okFilter =
+        finState.payrollFilter === 'Todos' ||
+        (finState.payrollFilter === 'Renovar' ? p.contrato === 'Renovar' : p.grupo === finState.payrollFilter);
+      const okQuery = !q || p.nome.toLowerCase().includes(q) || p.funcao.toLowerCase().includes(q);
+      return okFilter && okQuery;
+    });
+
+    const listEl = body.querySelector('#fin-folha-list');
+    listEl.innerHTML = list.length
+      ? list
+          .map((p) => {
+            const bClass = p.contrato === 'Renovar' ? 'warn' : p.contrato === 'Sem prazo' ? 'neutral' : 'ok';
+            return `<button type="button" class="fin-row-card">
+              <div class="fin-row-main">
+                <span class="fin-row-title">${escFin(p.nome)}</span>
+                <span class="fin-row-meta">${escFin(p.grupo)} • ${escFin(p.funcao)} • Fim: ${escFin(p.fim)}</span>
+              </div>
+              <div class="fin-row-right">
+                <span class="fin-row-val">${fmtBRL(p.total)}</span>
+                <span class="fin-badge ${bClass}">${escFin(p.contrato)}</span>
+              </div>
+            </button>`;
+          })
+          .join('')
+      : '<p class="muted">Nenhum registro encontrado.</p>';
+
+    listEl.querySelectorAll('.fin-row-card').forEach((card, idx) => {
+      card.addEventListener('click', () => {
+        const p = list[idx];
+        openFinModal(p.nome, [
+          ['Grupo / Função', `${p.grupo} — ${p.funcao}`],
+          ['Fim do contrato', p.fim],
+          ['Salário bruto', fmtBRL(p.bruto)],
+          ['Cota do clube', fmtPct(p.cota)],
+          ['Bônus mensal', fmtBRL(p.bonus)],
+          ['Total pago pelo clube', fmtBRL(p.total)],
+          ['Situação / Validação', `${p.contrato} (${p.validacao})`],
+        ]);
+      });
+    });
+  };
+
+  body.innerHTML = `
+    <section class="fin-block">
+      <div class="fin-toolbar">
+        <input id="fin-folha-search" class="fin-search" type="search" placeholder="Buscar atleta, comissão ou setor..." value="${escFin(finState.payrollQuery)}" />
+        <div class="fin-filter-row">
+          ${filters.map((f) => `<button type="button" class="fin-chip ${finState.payrollFilter === f ? 'active' : ''}" data-pf="${f}">${f}</button>`).join('')}
+        </div>
+      </div>
+      <div id="fin-folha-list" class="fin-list"></div>
+    </section>
+  `;
+
+  body.querySelector('#fin-folha-search').addEventListener('input', (e) => {
+    finState.payrollQuery = e.target.value;
+    renderList();
+  });
+  body.querySelectorAll('[data-pf]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      finState.payrollFilter = btn.dataset.pf;
+      body.querySelectorAll('[data-pf]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderList();
+    });
+  });
+  renderList();
+}
+
+function renderFinContratos(body, data) {
+  const filters = ['Todos', 'Receita', 'Despesa', 'Atenção'];
+  const list = data.contratos.filter((c) => {
+    if (finState.contractFilter === 'Todos') return true;
+    if (finState.contractFilter === 'Atenção') return c.situacao !== 'Ativo' || c.validacao !== 'OK';
+    return c.natureza === finState.contractFilter;
+  });
+
+  body.innerHTML = `
+    <section class="fin-block">
+      <div class="fin-filter-row">
+        ${filters.map((f) => `<button type="button" class="fin-chip ${finState.contractFilter === f ? 'active' : ''}" data-cf="${f}">${f}</button>`).join('')}
+      </div>
+      <div class="fin-list" id="fin-contratos-list">
+        ${list
+          .map((c) => {
+            const isRec = c.natureza === 'Receita';
+            const warn = c.situacao !== 'Ativo' || c.validacao !== 'OK';
+            return `<button type="button" class="fin-row-card">
+              <div class="fin-row-main">
+                <span class="fin-row-title">${escFin(c.nome)}</span>
+                <span class="fin-row-meta">${escFin(c.id)} • ${escFin(c.categoria)} • Fim: ${escFin(c.fim)}</span>
+              </div>
+              <div class="fin-row-right">
+                <span class="fin-row-val ${isRec ? 'pos' : 'neg'}">${isRec ? '+' : '-'}${fmtBRL(c.mensal)}</span>
+                <span class="fin-badge ${warn ? 'warn' : 'ok'}">${escFin(warn ? c.validacao : c.situacao)}</span>
+              </div>
+            </button>`;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
+
+  body.querySelectorAll('[data-cf]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      finState.contractFilter = btn.dataset.cf;
+      renderFinContratos(body, data);
+    });
+  });
+  body.querySelectorAll('#fin-contratos-list .fin-row-card').forEach((card, idx) => {
+    card.addEventListener('click', () => {
+      const c = list[idx];
+      openFinModal(`${c.id} — ${c.nome}`, [
+        ['Natureza / Categoria', `${c.natureza} • ${c.categoria}`],
+        ['Situação', c.situacao],
+        ['Valor mensal', fmtBRL(c.mensal)],
+        ['Frequência', c.frequencia],
+        ['Término', c.fim],
+        ['Validação', c.validacao],
+      ]);
+    });
+  });
+}
+
+function renderFinTransferencias(body, data) {
+  body.innerHTML = `
+    <section class="fin-block">
+      <div class="fin-block-title"><span>Livro de transferências</span><span class="fin-badge neutral">${data.transferencias.length} registro(s)</span></div>
+      <div class="fin-list" id="fin-neg-list">
+        ${data.transferencias
+          .map((t) => `<button type="button" class="fin-row-card">
+            <div class="fin-row-main">
+              <span class="fin-row-title">${escFin(t.tipo)} • ${escFin(t.contraparte)}</span>
+              <span class="fin-row-meta">${escFin(t.id)} • ${escFin(t.data)} • ${escFin(t.temporada)}</span>
+            </div>
+            <div class="fin-row-right">
+              <span class="fin-row-val ${t.fluxo < 0 ? 'neg' : 'pos'}">${fmtBRL(t.fluxo)}</span>
+              <span class="fin-badge ok">${escFin(t.situacao)}</span>
+            </div>
+          </button>`)
+          .join('')}
+      </div>
+    </section>
+  `;
+
+  body.querySelectorAll('#fin-neg-list .fin-row-card').forEach((card, idx) => {
+    card.addEventListener('click', () => {
+      const t = data.transferencias[idx];
+      openFinModal(`${t.id} — ${t.tipo}`, [
+        ['Contraparte', t.contraparte],
+        ['Data', t.data],
+        ['Valor', fmtBRL(t.valor)],
+        ['Efeito na verba', fmtBRL(t.efeitoVerba)],
+        ['Situação', `${t.situacao} (${t.validacao})`],
+        ['Detalhe', t.detalhe || '—'],
+      ]);
+    });
+  });
+}
+
+function renderFinAuditoria(body, data) {
+  const diff = data.mov['Diferença'] ?? 0;
+  body.innerHTML = `
+    <section class="fin-block">
+      <div class="fin-block-title"><span>Conferência contábil</span><span class="fin-badge ${diff === 0 ? 'ok' : 'neg'}">${diff === 0 ? 'Bateu (0)' : 'Verificar'}</span></div>
+      <div class="fin-kv-list">
+        <div class="fin-kv-row"><span>Bruto da folha</span><strong>${fmtBRL(data.mov['Bruto da folha'])}</strong></div>
+        <div class="fin-kv-row"><span>Cota de terceiros</span><strong>${fmtBRL(data.mov['Cota de terceiros'])}</strong></div>
+        <div class="fin-kv-row"><span>Bônus mensais</span><strong>${fmtBRL(data.mov['Bônus mensais'])}</strong></div>
+        <div class="fin-kv-row"><span>Diferença² (deve ser 0)</span><strong>${fmtBRL(diff)}</strong></div>
+        <div class="fin-kv-row"><span>Contratos vencidos</span><strong>${parseNum(data.verba['Vencidos'])}</strong></div>
+        <div class="fin-kv-row"><span>Pendências de revisão</span><strong>${parseNum(data.verba['Pendências'])}</strong></div>
+      </div>
+    </section>
+  `;
+}
