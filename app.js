@@ -976,6 +976,19 @@ function renderCoachTab(tabKey, query = '') {
     }
   }
 
+  if (tabKey === 'folha') {
+    const folhaContainer = document.getElementById('coach-table-container');
+    if (folhaContainer && typeof renderFolhaMensal === 'function') {
+      renderFolhaMensal(folhaContainer, rawRows);
+      if (el('coach-tab-count')) el('coach-tab-count').textContent = 'Controle mensal de pagamentos';
+      return;
+    }
+  }
+
+  const count = renderCleanRawTable('coach-table-container', rawRows, query);
+  if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
+}
+
   const count = renderCleanRawTable('coach-table-container', rawRows, query);
   if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
 }
@@ -2553,4 +2566,157 @@ function renderFinAuditoria(body, data) {
       </div>
     </section>
   `;
+}
+
+// ===== FOLHA MENSAL (Verify 3.1 — aba FOLHA) =====
+const folhaState = { filter: 'Todos' };
+
+function fmtMesFolha(v) {
+  if (!v) return '—';
+  const s = String(v).trim();
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+  return s;
+}
+
+function parseFolhaMensalRows(matrix) {
+  const resumo = {};
+  const meses = [];
+  let inMeses = false;
+
+  for (let i = 0; i < matrix.length; i++) {
+    const r = matrix[i] || [];
+    const c0 = String(r[0] ?? '').trim();
+    const c4 = String(r[4] ?? '').trim();
+
+    if (c0 === 'Mês' && String(r[1] ?? '').trim() === 'Situação') {
+      inMeses = true;
+      continue;
+    }
+
+    if (inMeses) {
+      if (!c0) continue;
+      meses.push({
+        mes: fmtMesFolha(r[0]),
+        situacao: String(r[1] ?? '').trim(),
+        folhaPrev: parseNum(r[2]),
+        fixosPrev: parseNum(r[3]),
+        compras: parseNum(r[4]),
+        folhaPaga: r[5] !== '' && r[5] != null ? parseNum(r[5]) : null,
+        fixosPagos: r[6] !== '' && r[6] != null ? parseNum(r[6]) : null,
+        jaGasto: parseNum(r[7]),
+        aindaGastar: parseNum(r[8]),
+        divida: parseNum(r[9]),
+        status: String(r[10] ?? '').trim(),
+      });
+      continue;
+    }
+
+    if (['Controlar a partir de', 'Mês atual do jogo', 'Temporada', 'Atraso agora (R$)'].includes(c0)) {
+      resumo[c0] = r[2];
+    }
+    if (['Já gasto na temporada (R$)', 'Ainda vai gastar (R$)', 'Salários em atraso?', 'Meses em atraso', 'Custo mensal previsto (R$)'].includes(c4)) {
+      resumo[c4] = r[7];
+    }
+  }
+
+  return { resumo, meses };
+}
+
+function renderFolhaMensal(container, matrix) {
+  if (!container) return;
+  const { resumo, meses } = parseFolhaMensalRows(matrix);
+  const jaGasto = parseNum(resumo['Já gasto na temporada (R$)']);
+  const aindaGastar = parseNum(resumo['Ainda vai gastar (R$)']);
+  const atraso = parseNum(resumo['Atraso agora (R$)']);
+  const custoMensal = parseNum(resumo['Custo mensal previsto (R$)']);
+  const mesesAtraso = parseNum(resumo['Meses em atraso']);
+
+  const filters = ['Todos', 'Em dia', 'Em atraso', 'Não controlado'];
+  const list = meses.filter((m) => {
+    if (folhaState.filter === 'Todos') return true;
+    return m.status.toLowerCase().includes(folhaState.filter.toLowerCase());
+  });
+
+  container.innerHTML = `
+    <div class="fin-wrap">
+      <div class="fin-kpi-grid">
+        <div class="fin-kpi is-accent">
+          <span class="fin-kpi-label">Já gasto na temporada</span>
+          <span class="fin-kpi-val">${fmtBRL(jaGasto)}</span>
+          <span class="fin-kpi-sub">Temporada ${escFin(resumo['Temporada'] || '—')}</span>
+        </div>
+        <div class="fin-kpi is-warn">
+          <span class="fin-kpi-label">Ainda vai gastar</span>
+          <span class="fin-kpi-val">${fmtBRL(aindaGastar)}</span>
+          <span class="fin-kpi-sub">Projeção restante</span>
+        </div>
+        <div class="fin-kpi ${atraso > 0 ? 'is-neg' : 'is-pos'}">
+          <span class="fin-kpi-label">Atraso agora</span>
+          <span class="fin-kpi-val">${fmtBRL(atraso)}</span>
+          <span class="fin-kpi-sub">${mesesAtraso} mês(es) em atraso</span>
+        </div>
+        <div class="fin-kpi">
+          <span class="fin-kpi-label">Custo mensal previsto</span>
+          <span class="fin-kpi-val">${fmtBRL(custoMensal)}</span>
+          <span class="fin-kpi-sub">Mês atual: ${escFin(fmtMesFolha(resumo['Mês atual do jogo']))}</span>
+        </div>
+      </div>
+
+      <section class="fin-block">
+        <div class="fin-block-title">
+          <span>Calendário de pagamentos</span>
+          <span class="fin-badge neutral">${list.length} mês(es)</span>
+        </div>
+        <div class="fin-filter-row">
+          ${filters.map((f) => `<button type="button" class="fin-chip ${folhaState.filter === f ? 'active' : ''}" data-fm-filter="${escFin(f)}">${escFin(f)}</button>`).join('')}
+        </div>
+        <div class="fin-list" id="fm-list">
+          ${list.length
+            ? list.map((m) => {
+                const isBad = m.divida > 0 || m.status.toLowerCase().includes('atraso');
+                const isOk = m.status.toLowerCase().includes('dia') || m.status.toLowerCase().includes('pago');
+                const bClass = isBad ? 'neg' : isOk ? 'ok' : 'neutral';
+                return `<button type="button" class="fin-row-card">
+                  <div class="fin-row-main">
+                    <span class="fin-row-title">${escFin(m.mes)}</span>
+                    <span class="fin-row-meta">${escFin(m.situacao)} • Previsto: ${fmtBRL(m.folhaPrev + m.fixosPrev)}</span>
+                  </div>
+                  <div class="fin-row-right">
+                    <span class="fin-row-val ${m.divida > 0 ? 'neg' : ''}">${fmtBRL(m.jaGasto)}</span>
+                    <span class="fin-badge ${bClass}">${escFin(m.status || '—')}</span>
+                  </div>
+                </button>`;
+              }).join('')
+            : '<p class="muted">Nenhum mês neste filtro.</p>'}
+        </div>
+      </section>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-fm-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      folhaState.filter = btn.dataset.fmFilter;
+      renderFolhaMensal(container, matrix);
+    });
+  });
+
+  container.querySelectorAll('#fm-list .fin-row-card').forEach((card, idx) => {
+    card.addEventListener('click', () => {
+      const m = list[idx];
+      openFinModal(`Folha — ${m.mes}`, [
+        ['Situação / Status', `${m.situacao} • ${m.status}`],
+        ['Folha prevista', fmtBRL(m.folhaPrev)],
+        ['Fixos previstos', fmtBRL(m.fixosPrev)],
+        ['Compras no mês', fmtBRL(m.compras)],
+        ['Folha paga', m.folhaPaga != null ? fmtBRL(m.folhaPaga) : 'Não informado'],
+        ['Fixos pagos', m.fixosPagos != null ? fmtBRL(m.fixosPagos) : 'Não informado'],
+        ['Já gasto', fmtBRL(m.jaGasto)],
+        ['Ainda vai gastar', fmtBRL(m.aindaGastar)],
+        ['Dívida acumulada', fmtBRL(m.divida)],
+      ]);
+    });
+  });
 }
