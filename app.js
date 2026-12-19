@@ -962,17 +962,20 @@ function renderCoachTab(tabKey, query = '') {
     return;
   }
 
- if (tabKey === 'financas') {
-    const finContainer = document.getElementById('coach-table-container');
-    if (finContainer && typeof renderFinancas === 'function') {
-      renderFinancas(finContainer, rawRows);
-      return;
-    }
-  }
   summary?.classList.add('hidden');
   tableCard?.classList.remove('hidden');
 
   const rawRows = state.coachData?.[tabKey] || [];
+
+  if (tabKey === 'financas') {
+    const finContainer = document.getElementById('coach-table-container');
+    if (finContainer && typeof renderFinancas === 'function') {
+      renderFinancas(finContainer, rawRows);
+      if (el('coach-tab-count')) el('coach-tab-count').textContent = 'Painel financeiro & contratos';
+      return;
+    }
+  }
+
   const count = renderCleanRawTable('coach-table-container', rawRows, query);
   if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
 }
