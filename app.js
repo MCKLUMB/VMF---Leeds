@@ -161,7 +161,7 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    ['login-modal', 'player-modal', 'pub-player-modal', 'match-modal', 'profile-modal'].forEach(id => {
+    ['login-modal', 'player-modal', 'match-modal', 'profile-modal'].forEach(id => {
       el(id)?.classList.add('hidden');
     });
     closeMobileSidebar();
@@ -899,7 +899,8 @@ function buildCoachSidebar() {
     <div class="sidebar-group">${escapeHtml(g.label)}</div>
     ${g.tabs.map(([key, label]) => `
       <button class="${state.activeCoachTab === key ? 'active' : ''}" data-key="${key}">
-        ${escapeHtml(label)}
+        <span>${escapeHtml(label)}</span>
+        ${key === 'caixa' && getPendingInboxCount() > 0 ? `<span class="nav-badge">${getPendingInboxCount()}</span>` : ''}
       </button>
     `).join('')}
   `).join('');
@@ -962,6 +963,14 @@ function renderCoachTab(tabKey, query = '') {
     return;
   }
 
+  if (tabKey === 'caixa') {
+    summary?.classList.add('hidden');
+    tableCard?.classList.remove('hidden');
+    const pending = renderCoachCaixaInteractive('coach-table-container', state.coachData?.caixa || []);
+    if (el('coach-tab-count')) el('coach-tab-count').textContent = `${pending} mensagem(ns) pendente(s) · respostas atualizam a moral e a planilha`;
+    return;
+  }
+
   summary?.classList.add('hidden');
   tableCard?.classList.remove('hidden');
 
@@ -984,10 +993,6 @@ function renderCoachTab(tabKey, query = '') {
       return;
     }
   }
-
-  const count = renderCleanRawTable('coach-table-container', rawRows, query);
-  if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
-}
 
   const count = renderCleanRawTable('coach-table-container', rawRows, query);
   if (el('coach-tab-count')) el('coach-tab-count').textContent = `${count} linha(s) exibida(s)`;
@@ -1194,6 +1199,7 @@ function renderCoachExecutiveSummary() {
 
   el('coach-summary-panel').innerHTML = `
     ${buildLevelCardHtml(d)}
+    ${buildMoralDashboardHtml(d)}
     ${kpisHtml}
     <div class="summary-grid">
       <div class="card">
@@ -2719,4 +2725,258 @@ function renderFolhaMensal(container, matrix) {
       ]);
     });
   });
+}
+
+
+/* =========================================================
+ * DASHBOARD DE MORAL (CLUBE · ELENCO · TORCIDA) & NOTIFICAÇÕES
+ * ========================================================= */
+const INBOX_LOCAL_KEY = 'vmc_inbox_replies_v1';
+
+const INBOX_TEMPLATES = {
+  renovacao: {
+    tag: 'Renovação',
+    options: [
+      { id: 1, tone: 'Valorizar', impact: 14, text: 'Você é peça fundamental do nosso projeto. Vamos ajustar seus valores e valorizar seu papel no clube.' },
+      { id: 2, tone: 'Estratégico', impact: 5, text: 'Valorizo sua entrega, mas precisamos equilibrar o teto salarial com metas de títulos e bônus.' },
+      { id: 3, tone: 'Firme', impact: -18, text: 'Você já é bem remunerado e tem contrato vigente. Primeiro mostre regularidade na próxima temporada.' }
+    ]
+  },
+  minutos: {
+    tag: 'Tempo de Jogo',
+    options: [
+      { id: 1, tone: 'Valorizar', impact: 12, text: 'Entendo sua vontade de jogar. Você terá mais oportunidades nos próximos jogos para provar seu valor.' },
+      { id: 2, tone: 'Estratégico', impact: 4, text: 'A temporada é longa e todos serão importantes. Mantenha o foco nos treinos que a chance vai chegar.' },
+      { id: 3, tone: 'Firme', impact: -14, text: 'Escalação se conquista em campo e no treino. Siga trabalhando sem cobrar vaga publicamente.' }
+    ]
+  },
+  diretoria: {
+    tag: 'Diretoria',
+    options: [
+      { id: 1, tone: 'Valorizar', impact: 10, text: 'Estamos totalmente alinhados com as metas da temporada e o elenco está fechado para entregar.' },
+      { id: 2, tone: 'Estratégico', impact: 5, text: 'Seguimos evoluindo dentro do orçamento. Pedimos paciência enquanto os resultados consolidam.' },
+      { id: 3, tone: 'Firme', impact: -10, text: 'Preciso de autonomia no departamento de futebol para tomar as decisões que o clube precisa.' }
+    ]
+  }
+};
+
+function getSavedInboxReplies() {
+  try { return JSON.parse(localStorage.getItem(INBOX_LOCAL_KEY) || '{}'); }
+  catch { return {}; }
+}
+
+function saveInboxReplyLocal(msgId, payload) {
+  const all = getSavedInboxReplies();
+  all[msgId] = payload;
+  localStorage.setItem(INBOX_LOCAL_KEY, JSON.stringify(all));
+}
+
+function getPendingInboxCount() {
+  const caixa = (state.coachData?.caixa || []).slice(2).filter(r => r && r.some(c => c !== '' && c !== null));
+  const saved = getSavedInboxReplies();
+  if (!caixa.length) return 0;
+  return caixa.filter((r, idx) => {
+    const id = String(r[0] || `MSG-${idx + 1}`) + '-' + idx;
+    const status = String(r[3] || '').toLowerCase();
+    return !saved[id] && !status.includes('respondida');
+  }).length;
+}
+
+function calcMoralPillars(d) {
+  const jogos = parseTable(d?.jogos, -1);
+  const enc = jogos.filter(j => String(j?.['Situação'] || '').toLowerCase() === 'encerrado');
+  const v = enc.filter(j => j['V / E / D'] === 'V').length;
+  const e = enc.filter(j => j['V / E / D'] === 'E').length;
+  const aprov = enc.length ? ((v * 3 + e) / (enc.length * 3)) * 100 : 60;
+
+  // Elenco: média da coluna Moral atual se existir, senão estima pelo aproveitamento
+  const elencoRows = parseTable(d?.elenco, -1);
+  const morais = elencoRows.map(r => toNum(r['Moral atual'] ?? r['Moral Atual'] ?? r['Moral'])).filter(n => n > 0 && n <= 100);
+  const savedReplies = Object.values(getSavedInboxReplies());
+  const replyDelta = savedReplies.reduce((s, x) => s + (Number(x.impact) || 0), 0);
+
+  const elenco = Math.max(0, Math.min(100, Math.round((morais.length ? morais.reduce((a, b) => a + b, 0) / morais.length : 68) + replyDelta * 0.25)));
+  const torcida = Math.max(0, Math.min(100, Math.round(45 + aprov * 0.55)));
+  const clube = Math.max(0, Math.min(100, Math.round(50 + aprov * 0.4 + replyDelta * 0.15)));
+  return { clube, elenco, torcida };
+}
+
+function moralMeta(val) {
+  if (val >= 70) return { cls: 'good', label: 'Alta' };
+  if (val >= 45) return { cls: 'warn', label: 'Estável' };
+  return { cls: 'bad', label: 'Alerta' };
+}
+
+function buildMoralDashboardHtml(d) {
+  const { clube, elenco, torcida } = calcMoralPillars(d);
+  const items = [
+    { key: 'Clube (Diretoria)', val: clube },
+    { key: 'Elenco', val: elenco },
+    { key: 'Torcida', val: torcida }
+  ];
+  return `
+    <div class="moral-dash">
+      <div class="moral-dash-head">
+        <h3>Dashboard de Moral</h3>
+        <span class="moral-dash-sub">Atualizado com jogos e respostas da Caixa</span>
+      </div>
+      <div class="moral-grid">
+        ${items.map(it => {
+          const m = moralMeta(it.val);
+          return `
+            <div class="moral-card">
+              <div class="moral-card-top">
+                <span class="moral-label">${escapeHtml(it.key)}</span>
+                <span class="moral-status ${m.cls}">${m.label}</span>
+              </div>
+              <div class="moral-val">${it.val}%</div>
+              <div class="moral-track"><div class="moral-fill ${m.cls}" style="width:${it.val}%"></div></div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderCoachCaixaInteractive(containerId, rawRows) {
+  const container = el(containerId);
+  if (!container) return 0;
+  const rows = (rawRows || []).slice(2).filter(r => r && r.some(c => c !== '' && c !== null));
+  const saved = getSavedInboxReplies();
+
+  if (!rows.length) {
+    container.innerHTML = '<p class="muted">Nenhuma mensagem na Caixa no momento.</p>';
+    return 0;
+  }
+
+  const msgs = rows.map((r, idx) => {
+    const prioridade = String(r[0] || 'Geral');
+    const titulo = String(r[1] || 'Comunicado');
+    const corpo = String(r[2] || '').trim();
+    const id = `${prioridade}-${idx}`;
+    const lower = (titulo + ' ' + corpo).toLowerCase();
+    const tplKey = lower.includes('contrato') || lower.includes('salár') || lower.includes('renov')
+      ? 'renovacao'
+      : (lower.includes('diretor') || lower.includes('meta') || lower.includes('orçament') ? 'diretoria' : 'minutos');
+    const tpl = INBOX_TEMPLATES[tplKey];
+    const reply = saved[id] || null;
+    return { id, prioridade, titulo, corpo, tpl, reply };
+  });
+
+  const pendingCount = msgs.filter(m => !m.reply).length;
+
+  container.innerHTML = `
+    <div class="inbox-wrap">
+      <div class="inbox-toolbar">
+        <div class="inbox-filters">
+          <button type="button" class="inbox-chip active" data-inbox-filter="all">Todas (${msgs.length})</button>
+          <button type="button" class="inbox-chip" data-inbox-filter="pending">Pendentes (${pendingCount})</button>
+          <button type="button" class="inbox-chip" data-inbox-filter="done">Respondidas (${msgs.length - pendingCount})</button>
+        </div>
+      </div>
+      <div id="inbox-list" class="inbox-wrap"></div>
+    </div>
+  `;
+
+  const renderList = (filter) => {
+    const list = el('inbox-list');
+    if (!list) return;
+    const filtered = msgs.filter(m => filter === 'all' ? true : (filter === 'pending' ? !m.reply : !!m.reply));
+    if (!filtered.length) {
+      list.innerHTML = '<p class="muted">Nenhuma mensagem neste filtro.</p>';
+      return;
+    }
+    list.innerHTML = filtered.map(m => {
+      const baseMoral = 68;
+      const curMoral = Math.max(0, Math.min(100, baseMoral + (m.reply ? Number(m.reply.impact) : 0)));
+      const initials = m.titulo.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'CM';
+      return `
+        <article class="inbox-card" data-msg-id="${escapeHtml(m.id)}">
+          <div class="inbox-card-head">
+            <div class="inbox-avatar">${escapeHtml(initials)}</div>
+            <div class="inbox-sender-info">
+              <div class="inbox-sender-top">
+                <span class="inbox-sender-name">${escapeHtml(m.titulo)}</span>
+                <span class="inbox-pill">${escapeHtml(m.tpl.tag)}</span>
+                <span class="inbox-pill ${m.prioridade.toLowerCase().includes('urgente') ? 'gold' : 'neutral'}">${escapeHtml(m.prioridade)}</span>
+              </div>
+              <div class="inbox-sender-meta">${m.reply ? 'Respondida' : 'Aguardando resposta do treinador'}</div>
+            </div>
+          </div>
+
+          <div class="inbox-meters">
+            <div>
+              <div class="inbox-meter-head"><span>Impacto na moral</span><strong>${curMoral}%</strong></div>
+              <div class="moral-track"><div class="moral-fill ${moralMeta(curMoral).cls}" style="width:${curMoral}%"></div></div>
+            </div>
+          </div>
+
+          <div class="inbox-bubble">
+            <div class="inbox-bubble-top">
+              <strong>${escapeHtml(m.titulo)}</strong>
+              <span>Caixa de Mensagens</span>
+            </div>
+            <p>“${escapeHtml(m.corpo || 'Sem detalhes adicionais.')}”</p>
+          </div>
+
+          <div class="inbox-options">
+            ${m.tpl.options.map(opt => {
+              const isSelected = m.reply && Number(m.reply.choice) === opt.id;
+              return `
+                <button type="button" class="inbox-opt-btn ${isSelected ? 'selected' : ''}" data-msg="${escapeHtml(m.id)}" data-choice="${opt.id}" data-impact="${opt.impact}" ${m.reply ? 'disabled' : ''}>
+                  <span class="inbox-opt-text">${escapeHtml(opt.text)}</span>
+                  <span class="inbox-opt-tags">
+                    <span class="inbox-tone">${escapeHtml(opt.tone)}</span>
+                    <span class="inbox-impact ${opt.impact >= 0 ? 'pos' : 'neg'}">${opt.impact >= 0 ? '+' : ''}${opt.impact}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${m.reply ? `<div class="inbox-feedback">Resposta registrada (impacto ${m.reply.impact >= 0 ? '+' : ''}${m.reply.impact} na moral).</div>` : ''}
+        </article>
+      `;
+    }).join('');
+
+    list.querySelectorAll('.inbox-opt-btn:not(:disabled)').forEach(btn => {
+      btn.addEventListener('click', () => handleInboxReply(btn));
+    });
+  };
+
+  container.querySelectorAll('.inbox-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      container.querySelectorAll('.inbox-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      renderList(chip.dataset.inboxFilter);
+    });
+  });
+
+  renderList('all');
+  return pendingCount;
+}
+
+async function handleInboxReply(btn) {
+  const msgId = btn.dataset.msg;
+  const choice = Number(btn.dataset.choice);
+  const impact = Number(btn.dataset.impact);
+  saveInboxReplyLocal(msgId, { choice, impact, at: new Date().toISOString() });
+
+  // Tenta sincronizar com o Code.gs (caso replyInbox esteja implantado)
+  const token = sessionStorage.getItem('vmc_token');
+  if (token) {
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'replyInbox', token, messageId: msgId, choice, impact })
+      });
+    } catch (_) {
+      // Mantém salvo localmente sem quebrar a UX
+    }
+  }
+
+  buildCoachSidebar();
+  renderCoachCaixaInteractive('coach-table-container', state.coachData?.caixa || []);
 }
