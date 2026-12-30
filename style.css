@@ -2739,3 +2739,331 @@ tr.clickable-row:hover td { background: rgba(56, 189, 248, 0.12) !important; }
 .fin-sheet-head h3 { font-size: 1rem; color: #f8d27a; }
 .fin-close-btn { background: transparent; border: none; color: #8b96a9; font-size: 1.1rem; cursor: pointer; padding: 4px 8px; }
 .fin-sheet-body { display: flex; flex-direction: column; gap: 10px; }
+
+
+/* =========================================================
+ * ATUALIZAÇÃO V14 — CLEANUP, MORAL DASHBOARD, BADGES E CAIXA INTERATIVA
+ * ========================================================= */
+.mm-comp-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Badges de notificação */
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e5a93c;
+  color: #0b0e14;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-left: auto;
+  line-height: 1;
+}
+.sidebar button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Dashboard de Moral — 3 pilares (Clube, Elenco, Torcida) */
+.moral-dash {
+  background: #121721;
+  border: 1px solid #1e2636;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.moral-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.moral-dash-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #f8fafc;
+}
+.moral-dash-sub {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+.moral-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.moral-card {
+  background: #0d111a;
+  border: 1px solid #232c3d;
+  border-radius: 12px;
+  padding: 12px;
+}
+.moral-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.moral-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+.moral-status {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.moral-status.good { background: rgba(52, 211, 153, 0.16); color: #34d399; }
+.moral-status.warn { background: rgba(251, 191, 36, 0.16); color: #fbbf24; }
+.moral-status.bad  { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+.moral-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+.moral-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #1e2636;
+  overflow: hidden;
+}
+.moral-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.moral-fill.good { background: linear-gradient(90deg, #10b981, #34d399); }
+.moral-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.moral-fill.bad  { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+/* Caixa de Mensagens Interativa (estilo card RPG / Modo Carreira) */
+.inbox-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.inbox-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.inbox-filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.inbox-chip {
+  border: 1px solid #232c3d;
+  background: #0d111a;
+  color: #cbd5e1;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.inbox-chip.active {
+  background: #e5a93c;
+  border-color: #e5a93c;
+  color: #0b0e14;
+}
+.inbox-card {
+  background: #0d111a;
+  border: 1px solid #232c3d;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.inbox-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inbox-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 2px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.inbox-sender-info {
+  min-width: 0;
+  flex: 1;
+}
+.inbox-sender-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inbox-sender-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.inbox-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+.inbox-pill.neutral {
+  background: #172030;
+  color: #cbd5e1;
+  border-color: #293548;
+}
+.inbox-pill.gold {
+  background: rgba(229, 169, 60, 0.16);
+  color: #f8d27a;
+  border-color: rgba(229, 169, 60, 0.35);
+}
+.inbox-sender-meta {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+.inbox-meters {
+  background: #121721;
+  border: 1px solid #1e2636;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.inbox-meter-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+.inbox-bubble {
+  background: #121721;
+  border: 1px solid #1e2636;
+  border-left: 3px solid #38bdf8;
+  border-radius: 12px;
+  padding: 14px;
+}
+.inbox-bubble-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  margin-bottom: 6px;
+}
+.inbox-bubble-top strong { color: #7dd3fc; }
+.inbox-bubble-top span { color: #94a3b8; }
+.inbox-bubble p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: #f1f5f9;
+}
+.inbox-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.inbox-opt-btn {
+  width: 100%;
+  text-align: left;
+  background: #121721;
+  border: 1px solid #232c3d;
+  border-radius: 12px;
+  padding: 12px;
+  color: #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.2s, transform 0.15s, background 0.2s;
+}
+.inbox-opt-btn:hover:not(:disabled) {
+  border-color: #e5a93c;
+  background: #161d2b;
+  transform: translateY(-1px);
+}
+.inbox-opt-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.inbox-opt-btn.selected {
+  border-color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+}
+.inbox-opt-text {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  flex: 1;
+}
+.inbox-opt-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.inbox-tone {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+}
+.inbox-impact {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+}
+.inbox-impact.pos { background: rgba(52, 211, 153, 0.18); color: #34d399; }
+.inbox-impact.neg { background: rgba(248, 113, 113, 0.18); color: #f87171; }
+.inbox-feedback {
+  font-size: 0.82rem;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+@media (max-width: 768px) {
+  .moral-grid {
+    grid-template-columns: 1fr;
+  }
+  .inbox-opt-btn {
+    flex-direction: column;
+  }
+}
